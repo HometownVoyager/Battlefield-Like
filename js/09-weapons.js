@@ -10,6 +10,8 @@ woodD: new THREE.MeshLambertMaterial({map:TEX.woodDark}),
 gun: new THREE.MeshLambertMaterial({color:0x2e3030, map:TEX.metalBrush}),
 gunL: new THREE.MeshLambertMaterial({color:0x44484a, map:TEX.metalBrush}),
 brass: new THREE.MeshLambertMaterial({color:0xb89440}),
+blade: new THREE.MeshLambertMaterial({color:0x8f989e, map:TEX.metalBrush}),    // 军刀刀身平面 (2026-12-06 重做: 中钢)
+bladeE: new THREE.MeshLambertMaterial({color:0xdfe5ea, map:TEX.metalBrush}),   // 军刀刃口斜面 (亮钢 —— 刃/背可读)
 sleeve0: new THREE.MeshLambertMaterial({color:0x4d5240}),
 sleeve1: new THREE.MeshLambertMaterial({color:0x4a4d52}),
 skin: new THREE.MeshLambertMaterial({color:0xc09878}),
@@ -701,18 +703,64 @@ return g;
 // 各按自己的比例调这一个函数 —— 件形/材质/轴向只有一份, 两条视角不会漂 (通讯仪 buildRadioBody 同一教训)。
 // 坐标系: 原点=握柄中段 (手位), 刀身沿 -z 前伸 (与各枪"枪口朝 -z"同约定), scale 参数 = 全长倍率
 // (FP≈1.0, 3P≈1.35 让第三人称剪影读得出长刃)。
+// ★2026-12-06 军刀批重做 (用户实报"构成太方块化, 与游戏风格不搭" + "分不清劈击是刃劈还是刀背拍"):
+// 旧件 = 7 个盒 —— 扁盒刀身上贴一条深色"刃口条", 而且贴在**平面**上不在刃侧 ⇒ 刃/背根本读不出来。
+// 现改 (件形词汇仍与枪械同库: bx/cyl/材质表, 只是多一件自建 BufferGeometry 刀身):
+//   刀身 = **弧形渐薄** (向刀背侧弯, 刃口侧 = 弧的外凸侧), 五棱截面 [刃口斜面(宽而浅) | 平面 | 刀背棱 | 平面 | 刃口斜面],
+//          三种钢色分面 (刃口斜面亮钢 / 平面中钢 / 刀背深钢) ⇒ 任何滚转角都读得出"哪边是刃";
+//   护手 = 碟形 (铜圈 + 钢盘); 握柄 = 八棱锥台 + 三道铜箍; 柄尾 = 铜盔头。
+// ★刃口约定 (全链只认这一条): **局部 -X = 刃口侧** = FP 屏左 = 3P 经 rotation.y=π 后角色左手侧 (右手标准持刀
+//   刃朝左前; 20-player 3P 斩/劈曲线本就按"刃在左"调的)。刀背在 +X。宽面法线仍 ±Y —— 挥砍曲线的立刃语义不变。
+// 原点/轴向/比例口径不变: 原点=握柄中段 (手位), 刀尖朝 -z (刀尖约 -0.64·s), 宽面法线 ±Y。
+function sabreStripGeo(quads){               // 四边形列表 → 平面着色 BufferGeometry (非索引, 每面独立法线; 桩 three 可跑)
+const n=quads.length, pos=new Float32Array(n*18), nrm=new Float32Array(n*18);
+let k=0;
+for(let qi=0;qi<n;qi++){
+const q=quads[qi], a=q[0], b=q[1], c=q[2], d=q[3];
+const ux=b[0]-a[0], uy=b[1]-a[1], uz=b[2]-a[2], vx=d[0]-a[0], vy=d[1]-a[1], vz=d[2]-a[2];
+let nx=uy*vz-uz*vy, ny=uz*vx-ux*vz, nz=ux*vy-uy*vx;
+const nl=Math.hypot(nx,ny,nz)||1; nx/=nl; ny/=nl; nz/=nl;
+const cx=(a[0]+b[0]+c[0]+d[0])/4, cy=(a[1]+b[1]+c[1]+d[1])/4, cz=(a[2]+b[2]+c[2]+d[2])/4;
+const out=nx*(cx-q[4])+ny*(cy-q[5])+nz*(cz-q[6])>=0;                      // 法线须背离刀轴点 q[4..6] (绕序错了就连绕序一起翻)
+const tri=out?[a,b,c,a,c,d]:[a,d,c,a,c,b];
+for(let ti=0;ti<6;ti++){ const p=tri[ti]; pos[k]=p[0]; pos[k+1]=p[1]; pos[k+2]=p[2]; nrm[k]=out?nx:-nx; nrm[k+1]=out?ny:-ny; nrm[k+2]=out?nz:-nz; k+=3; }
+}
+const ge=new THREE.BufferGeometry();
+ge.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ge.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));
+return ge;
+}
 function buildSabreBody(G,scale){
-const s=scale||1;
-const st=vmMats.gunL;                        // 刀身钢色 (亮钢, 与深钢枪件分开读)
-bx(vmMats.woodD,0.030*s,0.040*s,0.150*s, 0,-0.008*s,0.055*s,G);          // 握柄 (木色)
-bx(st,0.026*s,0.030*s,0.016*s, 0,0.004*s,0.120*s,G);                     // 柄尾镦
-bx(vmMats.gun,0.070*s,0.012*s,0.014*s, 0,0.010*s,-0.030*s,G);            // 护手 (横条)
-bx(vmMats.gun,0.014*s,0.044*s,0.016*s, 0,0.002*s,-0.022*s,G);            // 护手座
-// ★2026-11-20 三轮实机反馈批: 横截面互换 —— 旧刀身 (0.007,0.034,0.560) 宽面法线朝 ±X, 举刀位相机看到
-// 的是 7mm 刀背侧长条, 34mm 宽面恰在掠射角 ⇒ 读成"一根细棍/拿反"。互换后 (0.034,0.007,0.560) 宽面
-// 法线朝 ±Y = 正对镜头 (MC 式举刀), 刃口剪影落在下方 (-Y); FP(scale=1) 与 3P(scale=1.35) 同源受益。
-const bl=bx(st,0.034*s,0.007*s,0.560*s, 0,0.010*s,-0.315*s,G);           // 长刃刀身 (宽面正对镜头的扁盒)
-bl.rotation.x=0.02;                                                       // 微斜保留: 刃口条随动 (劈砍形制)
-bx(vmMats.gun,0.030*s,0.004*s,0.550*s, 0,0.0045*s,-0.315*s,G).rotation.x=0.02;   // 刃口压边条 (深钢色, 贴刀身 -Y 边缘, 比刀身略窄略短=不穿模)
-bx(st,0.016*s,0.004*s,0.070*s, -0.002*s,0.002*s,-0.620*s,G);             // 刀尖收薄 (收尖偏向 -X=FP 屏左=挥斩引刀侧; 3P 经 rotation.y=π 后同为角色左手侧, 两视角一致)
+const s=scale||1, YC=0.008*s;                 // YC: 刀身中面高度 (握柄轴在其下方 14mm 处)
+// ── 刀身: 12 段放样 ──
+const N=12, L=0.600*s, Z0=-0.038*s, CV=0.034*s, CS=[];
+for(let i=0;i<=N;i++){
+const u=i/N, w=(u<=0.86?0.040-0.008*u:0.03312-(u-0.86)*0.22229)*s;      // 刀宽: 根 40mm → 86% 处 33mm → 尖 2mm (低模取宽, 远看读得出)
+const hE=w/2, hS=(u<=0.9?w/2:w/2*(1-u)/0.1), t=(0.0072-0.0034*u)*s;      // hS: 刀背侧半宽 (末 10% 斜收 = 剪尖)
+const jb=-hE+0.56*w, ks=hS-0.14*w, fx0=Math.min(jb,ks), fx1=Math.max(jb,ks);   // 刃口斜面占刀宽 56% / 刀背棱 14%
+const cx=CV*u*u, cz=Z0-L*u, tau=Math.atan(2*CV*u/L), ct=Math.cos(tau), st=Math.sin(tau);
+const P=(x,y)=>[cx+x*ct,YC+y,cz+x*st];                                  // 截面点 (随弧线切向转正)
+CS.push([P(-hE,0),P(fx0,0.38*t),P(fx1,0.5*t),P(fx1,-0.5*t),P(fx0,-0.38*t),cx,YC,cz]);
+}
+const F={bev:[],flt:[],spn:[]};
+for(let i=0;i<N;i++){
+const A=CS[i], B=CS[i+1], ax=(A[5]+B[5])/2, az=(A[7]+B[7])/2;
+const Q=(arr,p,q)=>arr.push([A[p],B[p],B[q],A[q],ax,YC,az]);
+Q(F.bev,0,1); Q(F.bev,4,0); Q(F.flt,1,2); Q(F.flt,3,4); Q(F.spn,2,3);
+}
+for(const f of [[F.bev,vmMats.bladeE],[F.flt,vmMats.blade],[F.spn,vmMats.gun]]){
+const ge=sabreStripGeo(f[0]); ge.parameters={width:0.04*s,height:0.008*s,depth:L+0.04*s};   // parameters.depth: 探针"刃深"口径 (verify-melee T6)
+G.add(new THREE.Mesh(ge,f[1]));
+}
+// ── 护手 / 握柄 / 柄尾 ──
+cyl(vmMats.gunL,0.021*s,0.016*s,0.014*s, 0,YC,-0.033*s,G);                     // 护手座: 刀身根部短锥台 (刀身自 -0.038 起伸出)
+cyl(vmMats.brass,0.047*s,0.047*s,0.005*s, 0,0,-0.027*s,G);                    // 碟形护手: 铜圈 (外缘薄盘)
+cyl(vmMats.gunL,0.033*s,0.036*s,0.012*s, 0,0,-0.021*s,G);                     // 碟形护手: 钢盘 (面向握柄一侧略大 = 碟窝)
+const gr=new THREE.Mesh(new THREE.CylinderGeometry(0.0165*s,0.0195*s,0.128*s,8),vmMats.woodD);   // 握柄: 八棱锥台 (向护手方向渐粗)
+gr.rotation.x=HPI; gr.position.set(0,-0.006*s,0.050*s); G.add(gr);
+cyl(vmMats.brass,0.0205*s,0.0205*s,0.007*s, 0,-0.006*s,0.020*s,G);            // 铜箍 ×3
+cyl(vmMats.brass,0.0205*s,0.0205*s,0.007*s, 0,-0.006*s,0.062*s,G);
+cyl(vmMats.brass,0.0205*s,0.0205*s,0.007*s, 0,-0.006*s,0.104*s,G);
+const pm=new THREE.Mesh(new THREE.SphereGeometry(0.017*s,8,5),vmMats.brass);  // 柄尾盔头
+pm.position.set(0,-0.006*s,0.120*s); G.add(pm);
 }

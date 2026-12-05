@@ -62,8 +62,8 @@ else if(ST==='bandage'){ VM.stateDur=2.6; player.bandaging=VM.stateDur*(1-k); }
 else if(ST==='build'){ VM.stateDur=BUILD_TIME.sandbag||2.2; player.pendingBuild={type:'sandbag',cost:1,tx:1,tz:1,ry:0}; }
 else if(ST==='nade'){ VM.stateDur=999; player.nadeHeld=true; }
 else if(ST==='bolt'){ VM.stateDur=1.0; }
-else if(ST==='melee'){ VM.stateDur=0.5; }
-VM.state=ST; VM.stateT=k*VM.stateDur;
+else if(ST==='melee'){ VM.meleeKind='${process.env.MKIND||'thrust'}'; VM.stateDur=d[VM.meleeKind+'T']||0.5; player.doMeleeHit=function(){}; }
+VM.state=ST; VM.stateT=k*VM.stateDur; if(ST==='melee') VM.meleeKind='${process.env.MKIND||'thrust'}';
 if(ST==='bandage') player.bandaging=VM.stateDur*(1-k);   // 每帧重置 (下面循环里也重置, 免得被分支改掉)
 for(let i=0;i<frames;i++){ VM.stateT=k*VM.stateDur; if(ST==='bandage') player.bandaging=VM.stateDur*(1-k); updateViewModel(1/60,player); }
 // LEGACY=1 (2026-10-12 阴性对照): 把左臂覆盖位姿**复原成 2026-10-05 那版字面量**, 与修后同相位出图对照 ——
@@ -108,7 +108,7 @@ const f=(v)=>v?('('+[v.x,v.y,v.z].map(x=>+x.toFixed(3)).join(',')+')'):'-';
 const armEnd=(a,z)=>{ const v=new THREE.Vector3(0,0,z); a.localToWorld(v); return v; };
 console.log('[armL] sleeve='+f(armEnd(VM.arms.L,0.25))+' palm='+f(armEnd(VM.arms.L,-0.09))+' rotY='+(+VM.arms.L.rotation.y.toFixed(3))
 +' | [armR] sleeve='+f(armEnd(VM.arms.R,0.25))+' palm='+f(armEnd(VM.arms.R,-0.09))+' rotY='+(+VM.arms.R.rotation.y.toFixed(3))
-+' | state='+VM.state+' k='+k+' bandaging='+(+player.bandaging.toFixed(2))+' bandageVis='+(VM.bandageM?Number(VM.bandageM.visible):'-')
++" | [gun] pos="+f(VM.gunParts.gun.position)+' rot='+f(VM.gunParts.gun.rotation)+' root='+f(VM.root.rotation)+' | state='+VM.state+' k='+k+' bandaging='+(+player.bandaging.toFixed(2))+' bandageVis='+(VM.bandageM?Number(VM.bandageM.visible):'-')
 +' wrapVis='+((VM.arms.L.userData&&VM.arms.L.userData.wrap)?Number(VM.arms.L.userData.wrap.visible):'-')
 +' gunVis='+Number(VM.gunParts.gun.visible));
 console.log('[pose] clip='+(VM.gunParts.clip?('v'+Number(VM.gunParts.clip.visible)+' p'+f(VM.gunParts.clip.position)+' r'+f(VM.gunParts.clip.rotation)):'none')
@@ -259,7 +259,7 @@ for(const wkey of key.split(',')){
 for(const k of phases){
 const tris=Q(`__poseVM('${wkey}',${k},${FR})`);
 for(const vw of views){
-const out=path.join(root,'dev',`_vmr-${wkey}-${String(k).replace('.','_')}-${vw}${process.env.VMTAG?'-tag':''}${process.env.STATE?'-'+process.env.STATE:''}${process.env.LEGACY?'-legacy':''}.png`);
+const out=path.join(root,'dev',`_vmr-${wkey}-${String(k).replace('.','_')}-${vw}${process.env.VMTAG?'-tag':''}${process.env.STATE?'-'+process.env.STATE:''}${process.env.MKIND?'-'+process.env.MKIND:''}${process.env.LEGACY?'-legacy':''}.png`);
 const info=raster(tris,vw,out);
 console.log(`写出 ${out}  ${info}  三角 ${tris.length}`);
 }

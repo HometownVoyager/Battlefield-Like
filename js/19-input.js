@@ -782,6 +782,9 @@ const dur=w.def[kind+'T'];
 if(!(dur>0)) return;
 VM.state='melee'; VM.meleeKind=kind; VM.stateT=0; VM.stateDur=dur;
 p.meleeCd=dur; p.meleeKind=kind; p.meleeDur=dur;   // meleeKind/meleeDur: 3P 姿态机分式 + 归一化用
+// ★2026-12-06 军刀批 (用户令"奔跑时可以用军刀攻击, 且有伤害加成"): 疾跑加伤**起手落账** —— 起手这一刻在疾跑
+//   就记为疾跑出手 (三式通吃; 途中松 Shift 不回退), doMeleeHit 按 def.sprintMul 结算。单源在 09a-defs sabre。
+p.meleeSprint=!!p.sprinting;
 vmSndFlags={};   // 重置单发账: vmPlayOnce('meleeHit') 每一式都要能再发
 AudioSys.metalSlide(0.12,0.05,1500,500);   // 挥刀风声 (现有音效函数; 命中声在 doMeleeHit 按式分级)
 }

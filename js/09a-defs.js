@@ -84,7 +84,9 @@ radio:{ name:'通讯仪', mode:'工具 · 右键指挥地图', type:'tool', snd:
 //   mag/reserve=0 仿 radio 先例 (永不触发空仓点击换弹); 伤害直伤不过 DIFF_TABLE/距离衰减 (与既有
 //   近战直伤先例一致, doMeleeHit 直调 damage); isHead 一律 false (现款); melee:true 是全链判据
 //   (gunKindOf/HUD/startMelee/3P 表全认它, 别用武器键名判断)。
-sabre:{ name:'军刀', mode:'近战 · 左键刺 / 右键斩 / 中键劈', type:'melee', snd:'pistol', sid:'sabre', dmg:45, headMul:1, rpm:0, mag:0, reserve:0, reload:0, spreadHip:0, spreadAds:0, recoil:0, recSide:0, adsFov:60, kick:0, melee:true, thrustDmg:45, slashDmg:35, chopDmg:70, thrustT:0.35, slashT:0.5, chopT:0.7, range:2.6, tracer:0, wSpd:1 },
+// ★2026-12-06 军刀批 (用户令"奔跑时可以用军刀攻击, 且有伤害加成"): 三式在疾跑中都可起手 (左键闸在 20-player 放行),
+//   疾跑起手伤害 ×sprintMul (单源; 45/35/70 ⇒ 68/53/105 = 疾跑劈满血一刀)。落账: startMelee 起手 / doMeleeHit 结算。
+sabre:{ name:'军刀', mode:'近战 · 左键刺 / 右键斩 / 中键劈 · 疾跑中可出手 伤害×1.5', type:'melee', snd:'pistol', sid:'sabre', dmg:45, headMul:1, rpm:0, mag:0, reserve:0, reload:0, spreadHip:0, spreadAds:0, recoil:0, recSide:0, adsFov:60, kick:0, melee:true, thrustDmg:45, slashDmg:35, chopDmg:70, sprintMul:1.5, thrustT:0.35, slashT:0.5, chopT:0.7, range:2.6, tracer:0, wSpd:1 },
 };
 // 兵种 8→5 (2026-09-28 阶段三 P1 首轮, 用户裁定):
 //   冲锋枪手+突击兵 → **突击兵** (主武器只留冲锋枪, 德军例外=STG44; 燃烧弹/AT雷随突击兵保留);

@@ -1332,7 +1332,10 @@ if(inW){ if(typeof AudioSys!=='undefined'&&AudioSys.splash) AudioSys.splash(0.35
 else AudioSys.footstep(p.sprinting,0);
 }
 // 开火 (地面: 冲刺/包扎中/游泳不可开火) —— 与观战飞行共用 playerFireTick 单源
-playerFireTick(dt,!p.sprinting&&p.bandaging<=0&&!p.swim);
+// ★2026-12-06 军刀批 (用户令"奔跑时可以用军刀攻击"): 军刀不吃"冲刺不可开火"闸 —— 左键刺在疾跑中照常起手
+//   (右键斩/中键劈走 19-input mousedown, 本就不吃这道闸)。只对 def.melee 放行: playerFireTick 内 def.melee 为真时
+//   只走 startMelee('thrust') 一条路, 枪械的疾跑门/包扎/游泳门逐位不变。疾跑加伤账在 startMelee (起手落) / doMeleeHit (结算)。
+playerFireTick(dt,(!p.sprinting||(p.curW&&p.curW.def&&p.curW.def.melee))&&p.bandaging<=0&&!p.swim);
 // 举雷瞄准期引信照走 (2026-09-30 批2 用户裁定"保留计时"): 到点**不炸** —— 引信到点只是"武装完成",
 // 此后触地/撞敌才炸 (13-combat nadeStep 单源判据)。旧版这里到点就在自己脚下 explodeAt = 用户报的
 // "仍会自雷": 按住 G/3/4/6 举雷瞄准是**必须**的瞄准动作, 举满 3.8s 必炸自己且无处可躲。

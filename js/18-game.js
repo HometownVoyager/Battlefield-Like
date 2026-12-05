@@ -390,6 +390,9 @@ const o=playerFireOrigin();
 // (coFfFire 的 spectator 门), 摘旗不再阻断观战军刀伤友军; 代码保留 —— 非观战握持态语义不变。
 const ff=player.ffSpecSniper; player.ffSpecSniper=false;
 player._src='军刀';   // 击杀来源单源 (killSrcLabel 优先读 _src; 三式同源, 结算前落定)
+// ★2026-12-06 军刀批: 疾跑加伤 —— 起手时在疾跑 (startMelee 置 player.meleeSprint) 的三式伤害 ×def.sprintMul
+//   (标准档 45/35/70 ⇒ 68/53/105: 疾跑劈满血一刀)。非疾跑起手 mul=1, 逐位 = 旧值。
+const mul=(player.meleeSprint&&def.sprintMul>0)?def.sprintMul:1;
 let hitAny=false;
 if(kind==='slash'){
 // 横斩: 扇形多目标 —— 候选集与子弹同一口径 (combatants, 含丧尸), 门: XZ 距≤range / |dy|≤1.8 /
@@ -408,23 +411,24 @@ const bd=raycastWorld(o,V3(dx,(s.pos.y+0.9)-o.y,dz).normalize(),dxz);
 if(bd&&bd.dist<dxz-0.5) continue;
 }
 hitAny=true;
-s.damage(def.slashDmg,player,false);
+s.damage(Math.round(def.slashDmg*mul),player,false);
 }
 } else {
 // 刺 / 劈: 单目标射线 (头球+身柱, raySoldiers 敌我过滤同子弹) —— 劈伤害更重。
 const sr=raySoldiers(o,dir,def.range,player);
 if(sr){
 hitAny=true;
-sr.sol.damage(kind==='chop'?def.chopDmg:def.thrustDmg,player,false);
+sr.sol.damage(Math.round((kind==='chop'?def.chopDmg:def.thrustDmg)*mul),player,false);
 }
 }
 player.ffSpecSniper=ff;
 if(hitAny){
 // 近战命中反馈 (2026-09-30 批口径保留, 按式分级): 档='mg' 无框白X; 致命一击不补白 (die 链红档);
 // 扇形多目标聚合反馈一次 (与 splashDamage 的 _fbAny 同款), 劈=更重的震屏与更低的打击音。
+// ★2026-12-06 军刀批: 疾跑出手命中 = 震屏加重三成 (加伤的可感反馈; 打击音不变)。
 if(typeof markHitCls==='function') markHitCls('mg');
 if(typeof onPlayerHitAny==='function') onPlayerHitAny('mg');
-addTrauma(kind==='chop'?0.25:0.15);
+addTrauma((kind==='chop'?0.25:0.15)*(mul>1?1.3:1));
 AudioSys.click(kind==='chop'?380:500,0.5,0.09);
 } else {
 const wr=raycastWorld(o,dir,2.4);

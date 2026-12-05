@@ -34,6 +34,15 @@ const HIP_RADIO={ pos:V3(0.19,-0.30,-0.46), rot:V3(0.06,0.14,0.10) };
 // 改 45° 前斜 + 去左倾 ry 0.04 ⇒ "举着指前"无可歧义), 握位右下 (0.34m)。挥砍三式 (melee 分支) 的局部曲线
 // 以此**为基准重定基**, 各相位系数和=0 ⇒ 起手/收势逐位回本位姿 (旧版落通用步枪 HIP = 水平指前的根因)。
 const HIP_SABRE={ pos:V3(0.13,-0.20,-0.34), rot:V3(0.78,0.04,0.06) };
+// ★2026-12-06 军刀批 (用户实报"第一人称下手持是横着拿的"): 上面这组位姿让刀身**平面正对镜头** (宽面法线沿视线
+// 45°), 加上旧件形没有刃口线索 ⇒ 读成"横着拿 / 分不清刃背"。修 = 刀身绕**自身刀轴** (枪件局部 z) 再滚 SABRE_ROLL:
+// 刃口 (建模局部 -X, 见 09-weapons buildSabreBody) 转到屏幕左下/前下方 = 劈砍平面内侧, 刀背在右上 —— 立刃举刀。
+// 不写进 HIP_SABRE.rot.z (那是 root 的 Rz: 枪件自转之后它就不再是"绕刀轴"), 承载点两处:
+//   ① 非挥刀态: updateViewModel 每帧给枪件 rotation.z 置 SABRE_ROLL (右手握位 vmHandDefault 同额预滚, 拳仍箍在柄上);
+//   ② 挥刀态 (melee 分支): 各式在曲线 z 上叠 θ(t) (= VM.meleeRoll), 右手经 vmRollHand 绕握柄轴**刚体同滚**。
+// θ 口径: 劈 = 全程 SABRE_ROLL (刃口领先下劈; 旧曲线滚 -1.20 按刃口在 -X 算是刀背先到) / 刺 = 随前突展平回 0 /
+//   斩 = 引刀段展平回 0 ⇒ 扫击段逐位 = 三轮批定稿曲线 (用户令"不要劣化横扫"), 出画后 (nt 0.40→0.92) 滚回举刀位。
+const SABRE_ROLL=1.0;
 function adsPoseFor(key){
 const d=WPN_DEFS[key];
 // 通讯仪 (2026-10-27): 工具件没有"开镜", 但右键是开指挥地图 (19-input 分流) ⇒ 正常路径到不了 ADS。
@@ -164,7 +173,13 @@ if(d.radio) return side? {pos:V3(-0.055,-0.105,0.02),rot:V3(0.45,-0.95,0)} : {po
 // 军刀 (2026-11-20 近战重做): 握位贴**握柄** (建模原点, 见 09-weapons sabre 分支) —— 枪的右手位在
 // z=+0.2 (枪托), 照抄会让手悬在刀柄后面。左手位只兜 display 竞态 (单手持刀时整条左臂 visible=false,
 // vmEquip / melee 分支收尾都按 def.melee 显隐), 不参与持刀。
-if(d.melee) return side? {pos:V3(-0.06,-0.105,0.02),rot:V3(0.45,-0.95,0)} : {pos:V3(0.014,-0.062,0.10),rot:V3(0.28,0,0)};
+// ★2026-12-06 军刀批: 右手基准 (0.014,-0.062,0.10)/(0.28,0,0) 绕握柄轴 (枪件局部 z 轴, 过枪件原点) 预滚 SABRE_ROLL
+//   —— 与枪件立刃 (SABRE_ROLL 头注①) 同额 ⇒ 拳心仍箍在柄上; 挥刀态的滚转同走这条轴 (vmRollHand)。
+if(d.melee){
+if(side) return {pos:V3(-0.06,-0.105,0.02),rot:V3(0.45,-0.95,0)};
+const c=Math.cos(SABRE_ROLL), sn=Math.sin(SABRE_ROLL), gx=SABRE_GRIP[0], gy=SABRE_GRIP[1];
+return {pos:V3(gx*c-gy*sn,gx*sn+gy*c,0.10),rot:vmRollEuler(V3(),0.28,0,0,SABRE_ROLL)};
+}
 return side? {pos:V3(-0.08,-0.075,-0.24),rot:V3(0.5,-1.0,0)} : {pos:V3(0.02,-0.07,0.2),rot:V3(0.32,0,0)};
 }
 function positionHands(key){
@@ -282,6 +297,30 @@ const _hmF=V3(0,0,0), _hmH=V3(0,0,0), _hmX=V3(0,0,0), _hmY=V3(0,0,0), _hmZ=V3(0,
 //   Matrix4.makeBasis / Quaternion.setFromRotationMatrix —— 桩 three 沙箱 (eng-batch2 / crushdbg-zp 等推主循环的探针)
 //   的 Matrix4 没有这些便捷法, 首版每帧 TypeError 被帧护栏截断 ⇒ 建造落成判据连环假红 (run-all 抓到)。
 function vmBasisEuler(out,X,Y,Z){ out.set(Math.atan2(-Z.y,Z.z), Math.asin(clamp(Z.x,-1,1)), Math.atan2(-Y.x,X.x)); return out; }
+// ★2026-12-06 军刀批: 绕 z 轴滚转的标量助手 (零分配, 桩 three 可跑)。
+// vmRollEuler: R=Rx(rx)·Ry(ry)·Rz(rz) 的**外侧**再左乘 Rz(θ) (= Rz(θ)·R) 的 XYZ 欧拉 —— 欧拉 z 通道是最内层, 外侧
+//   滚转进不去, 只能把三个列向量 (局部 x/y/z 轴) 的 x·y 分量转一遍再回解 (列向量公式与 Matrix4.makeRotationFromEuler
+//   的 XYZ 分支同式)。
+const _rlX=V3(),_rlY=V3(),_rlZ=V3();
+function _vmRzV(v,ct,st){ const x=v.x,y=v.y; v.x=x*ct-y*st; v.y=x*st+y*ct; }
+function vmRollEuler(out,rx,ry,rz,th){
+const c1=Math.cos(rx),s1=Math.sin(rx),c2=Math.cos(ry),s2=Math.sin(ry),c3=Math.cos(rz),s3=Math.sin(rz);
+_rlX.set(c2*c3, c1*s3+s1*s2*c3, s1*s3-c1*s2*c3);
+_rlY.set(-c2*s3, c1*c3-s1*s2*s3, s1*c3+c1*s2*s3);
+_rlZ.set(s2, -s1*c2, c1*c2);
+const ct=Math.cos(th), st=Math.sin(th);
+_vmRzV(_rlX,ct,st); _vmRzV(_rlY,ct,st); _vmRzV(_rlZ,ct,st);
+return vmBasisEuler(out,_rlX,_rlY,_rlZ);
+}
+// 右手 override 槽随刀轴滚转 θ (人刀不脱手): 腕位 = Rz(θ)·握柄基准 + 曲线位移 (= 旧位姿 + Rz(θ)·B − B), 姿态 = Rz(θ)·R(原姿态)。
+// ★只滚"握柄基准 B"不滚"曲线位移" —— 位移是枪件在 inner 系的平移, 不随刀轴自转; 整个腕位一起滚会让手在收势段
+//   脱离握点 (verify-melee 手刀同步实测 0.16m)。B = 旧右手基准 (0.014,−0.062) 的 x·y (z 不受绕 z 滚转影响), 与 vmHandDefault 同源。
+const SABRE_GRIP=[0.014,-0.062];
+function vmRollHand(o,th){
+const c=Math.cos(th), s=Math.sin(th), gx=SABRE_GRIP[0], gy=SABRE_GRIP[1];
+o.pos.x+=gx*c-gy*s-gx; o.pos.y+=gx*s+gy*c-gy;
+return vmRollEuler(o.rot,o.rot.x,o.rot.y,o.rot.z,th);
+}
 // s: 0 = 举锤到位, 1 = 落锤到位。返回右手 override 槽 (_ovR), 锤件位姿同帧写进 VM.hammerM (零分配: 全走模块级槽)。
 function vmHammerPose(s){
 const F=_hmF, H=_hmH;
@@ -545,6 +584,9 @@ if(g.bolt) g.bolt.position.z=g.bolt.userData.z0??(g.bolt.userData.z0=g.bolt.posi
 if(g.slide) g.slide.userData.z0??(g.slide.userData.z0=g.slide.position.z);
 if(g.mag){ g.mag.userData.p0??(g.mag.userData.p0=g.mag.position.clone()); g.mag.userData.r0??(g.mag.userData.r0=g.mag.rotation.clone()); }
 if(g.clip){ g.clip.userData.p0??(g.clip.userData.p0=g.clip.position.clone()); g.clip.userData.r0??(g.clip.userData.r0=g.clip.rotation.clone()); }
+// ★2026-12-06 军刀批: 举刀位立刃的承载① (见 SABRE_ROLL 头注) —— 持刀且不在挥刀态: 刀件每帧绝对置位为"绕刀轴滚
+//   SABRE_ROLL" (位置不动)。挥刀收尾/抢断把枪件归零之后由这一行接手, 不会停在展平位; 枪械 def.melee 为假, 逐位不变。
+if(d.melee&&VM.state!=='melee'&&g.gun) g.gun.rotation.set(0,0,SABRE_ROLL);
 if(VM.state==='draw'){
 const k=1-ss(nt,0,1);
 oy-=k*0.25; rx+=k*0.9; rz+=k*0.3;
@@ -555,6 +597,7 @@ else if(VM.state==='melee'){
 //   件不再上场, 收尾兼容仍由 vmAbortAction 保留), 单手持刀 (左臂藏), 右手 handROverride 跟刀。
 //   VM.meleeKind 分段: 刺=直线前突 (out-back 单峰) / 斩=先回撤再右→左横扫 / 劈=举刀-下劈-收。
 //   数值全是观感初值, 实机验收再调; 命中点各式中段 vmPlayOnce 单发 (刺 0.4 / 斩 0.35 / 劈 0.5)。
+let th=SABRE_ROLL;                          // ★2026-12-06 军刀批: 本式"绕刀轴滚转" θ (口径见 SABRE_ROLL 头注②, 三式分支末尾落地)
 const k=pulse(nt,0,0.35,1);
 const mk=VM.meleeKind||'thrust';
 VM.knifeM&&(VM.knifeM.visible=false);
@@ -567,6 +610,7 @@ if(mk==='thrust'){
 g.gun.position.set(-0.04*k,-0.02*k,-k*0.34);
 g.gun.rotation.set(-0.88*k,0,0);
 handROverride=_ovR, handROverride.pos.set(0.014,-0.062,0.10-k*0.36), handROverride.rot.set(0.28-k*0.62,0,0);
+th=SABRE_ROLL*(1-k);              // ★2026-12-06 军刀批: 随前突展平 (刺出到位 = 旧曲线的平面朝镜头), 收回时滚回举刀位
 }else if(mk==='slash'){
 // 斩: 三相位**画面右上→左下跨身扫** (★2026-11-20 三轮实机反馈批: 旧曲线偏航方向与引擎数学相反 —— 沙箱
 //   真值 (_diag-melee-swing-tmp) 实测旧引刀 (+0.45·w) 把刀尖甩向画面**左**、扫击段反扫回**右**, 加上握点
@@ -581,23 +625,34 @@ ry+=-0.30*w+0.90*st-0.60*rc;   // 腰转带动 (root 腰右转引刀→左转甩
 rx+=-0.55*st+0.55*rc;          // 躯干前压随扫 (★三轮批迭代: 大偏航下 root 0.78 举刀俯角会把扫击中段刀轴在视空间抬高
                                //   ~0.2rad, 实测中段 elev +0.20 不"放平"; 扫击段 root 前压 0.55 把刀轴压回水平, 顺带加身体带动)
 handROverride=_ovR, handROverride.pos.set(0.014+0.10*w-0.40*st+0.30*rc,-0.062-0.04*st+0.04*rc,0.10+0.18*st-0.18*rc), handROverride.rot.set(0.28-0.75*st+0.75*rc,-0.35*w+1.30*st-0.95*rc,-0.65*st+0.65*rc);
+// ★2026-12-06 军刀批: 引刀段 (w) 从举刀位滚转展平回三轮批曲线基准 ⇒ 扫击段 (nt 0.20~0.40, 画面内) 逐位 = 定稿曲线
+//   (用户令"不要劣化横扫"); 出画后 (nt 0.40→0.92) 再滚回举刀位 (各相位系数和=1: 起收都 = SABRE_ROLL)。
+th=SABRE_ROLL*(1-w+ss(nt,0.40,0.92));
 }else{
 // 劈: 过肩**斜下立刃劈** (★2026-11-20 三轮实机反馈批: 旧曲线纯俯仰 rx +1.48→-0.52 且零横滚, 建模修5 后
 //   宽面正对镜头, 实机判词"拿刀面拍"; 本批 up 段加 rz -0.55 侧刃举起, dn 段加 rz -1.20 立刃劈下 +
 //   ry 斜劈轨迹 (up -0.20 微收向右肩 / dn +0.35 劈向画面左下 = 过肩斜下) + root rx/ry 躯干前压带动)。
 //   ★本批顺修收势残差: 旧式 up=pulse 末端自归 0 而 dn/rc 只抵 1.30 ⇒ rx 残 -0.70 / 握点残 y -0.14, 全靠
 //   nt>=1 硬 set 归零 = 末帧可见瞬跳; 现 dn/rc 系数严格互抵 (up 项自衰减到 0), 起收逐位回举刀位。
+// ★2026-12-06 军刀批: 上面"up 段 rz -0.55 / dn 段 rz -1.20 立刃"两处滚转**撤掉** (z 通道归 0, 手同步) —— 刃口
+//   在建模局部 -X (09-weapons), 负向滚转把刀背一侧转到下劈方向 = 用户怀疑的"刀背拍"; 现全程保持 SABRE_ROLL:
+//   刃口在挥砍平面内侧领先 (举刀时刃朝前、劈落时刃朝下), 斜劈的偏航轨迹 (右上→左下) 原样保留。
 const up=pulse(nt,0,0.3,1), dn=ss(nt,0.3,0.62), rc=ss(nt,0.62,0.95);
 g.gun.position.set(0.05*dn-0.05*rc,0.14*up-0.20*dn+0.20*rc,0.06*up-0.16*dn+0.16*rc);
-g.gun.rotation.set(0.70*up-2.00*dn+2.00*rc,-0.20*up+0.35*dn-0.35*rc,-0.55*up-1.20*dn+1.20*rc);
+g.gun.rotation.set(0.70*up-2.00*dn+2.00*rc,-0.20*up+0.35*dn-0.35*rc,0);
 rx+=0.10*up-0.30*dn+0.30*rc;   // 躯干带动: 举刀微后仰蓄势 → 下劈前压 (总俯角再压 0.30) → 回正
 ry+=-0.10*up+0.15*dn-0.15*rc;  // 躯干微拧随斜劈 (右上引→左下劈)
-handROverride=_ovR, handROverride.pos.set(0.014+0.05*dn-0.05*rc,-0.062+0.14*up-0.20*dn+0.20*rc,0.10+0.06*up-0.16*dn+0.16*rc), handROverride.rot.set(0.28+0.55*up-1.50*dn+1.50*rc,-0.15*up+0.25*dn-0.25*rc,-0.40*up-0.85*dn+0.85*rc);
+handROverride=_ovR, handROverride.pos.set(0.014+0.05*dn-0.05*rc,-0.062+0.14*up-0.20*dn+0.20*rc,0.10+0.06*up-0.16*dn+0.16*rc), handROverride.rot.set(0.28+0.55*up-1.50*dn+1.50*rc,-0.15*up+0.25*dn-0.25*rc,0);
+th=SABRE_ROLL;                    // 劈: 全程立刃 (见上注)
 }
+// ★2026-12-06 军刀批: 绕刀轴滚转落地 —— 曲线 z (最内层 Rz = 绕刀轴) 叠 θ, 右手绕握柄轴刚体同滚 (拳不离柄)。
+VM.meleeRoll=th;
+g.gun.rotation.z+=th;
+vmRollHand(_ovR,th);
 if(nt>(mk==='thrust'?0.4:(mk==='slash'?0.35:0.5))) vmPlayOnce('meleeHit',()=>player.doMeleeHit(mk));
 if(nt>=1){
 VM.state='idle'; VM.knifeM&&(VM.knifeM.visible=false);
-g.gun.visible=true; g.gun.position.set(0,0,0); g.gun.rotation.set(0,0,0);
+g.gun.visible=true; g.gun.position.set(0,0,0); g.gun.rotation.set(0,0,SABRE_ROLL);
 VM.arms.L.visible=!(d&&d.melee);   // 持刀态左臂保持藏起 (单手); 枪械态照旧还臂
 vmSndFlags={};
 }
