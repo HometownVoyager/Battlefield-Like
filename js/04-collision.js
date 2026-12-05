@@ -321,9 +321,18 @@ return _shS.h;
 //   (+0.05m) 整个沉在地板下面被遮死, 只有唇缘脊 (+0.13r≈0.2m) 高出地板露出来 = 环形。
 //   修法: 逐顶点在"地形弦面 vs 盒顶支撑面"里取高者 —— 桥面/楼板/平台都是盒账, capY=爆点支撑高度
 //   +0.45 ⇒ 上层楼板/更高桥面不误接。只查盒不查柱 (树干/电线杆的顶不该接坑), noTop (树篱顶) 同规跳过。
+// ★2026-12-05 浮空膜修 (用户实报"膜会盖在会被爆炸摧毁/引燃的地物上, 地物没了膜浮在半空"): 弹坑支撑面
+//   **只认永久件**。旧写法任何活盒都供顶面 ⇒ 炮弹/手雷砸在木箱顶爆 (supY=箱顶, capY 够得着邻箱顶) 时,
+//   坑盘逐顶点骑上箱顶; 而同一场爆炸的 structSweepNear 随后就把圈内 crush 件碎块化 (explodeAt 先
+//   explosionFX 出坑、后 damageStructures) ⇒ 膜留在原箱顶高度 = 浮空黑膜。跳过五类会消失的盒:
+//     crush (木箱/沙袋/石墙/倒木/轻掩体: 爆炸扫掠·坦克碾·拆除都会碎) · flora (树篱等植被盒: 烧毁)
+//     · dGroup (可毁结构组: 归零即销毁) · roof (屋顶碰撞带: 塌顶即摘) · dyn (运行期临时盒: 载具/飞机
+//     残骸·限时补给箱, 沉没/到期即摘)。这些地物脚下的地形/永久楼板照常供支撑 —— 膜贴在它们**下面**,
+//     地物在时被遮住, 地物没了就露在地面/楼板上, 永不悬空。桥面/楼板/地基等永久件逐位不变 (T8 甜甜圈修 intact)。
 const _crTopS={x:0,z:0,capY:0,h:-1e9};
 function _crTopCb(b){
 if(b.dead||b.noTop) return;
+if(b.crush||b.flora||b.dGroup||b.roof||b.dyn) return;
 if(_crTopS.x>b.minX-0.05&&_crTopS.x<b.maxX+0.05&&_crTopS.z>b.minZ-0.05&&_crTopS.z<b.maxZ+0.05){
 if(b.maxY<=_crTopS.capY&&b.maxY>_crTopS.h) _crTopS.h=b.maxY;
 }

@@ -311,11 +311,11 @@ assert('T5 绝迹钉: updateCamera loiter 分支无 d.mesh.visible= 写 (单写�
 const htmlScripts=(html.match(/<script src="js\/[^"?]*\?v=[^"]*"/g)||[]).map(x=>x.replace(/<script src="/,'').replace(/"$/,'').split('?')[0]);
 assert('T5 载入清单 = index.html 实载脚本逐条同序 ('+FILES.length+' 个)',JSON.stringify(htmlScripts)===JSON.stringify(FILES));
 // 版本戳
-const stamps=[...html.matchAll(/20261128e/g)];
+const stamps=[...html.matchAll(/20261205a/g)];
 const stampSet=[...new Set(stamps.map(m=>m[0]))];
-assert('T5 版本戳 20261128e 全量唯一 (2026-11-10 海战移除批判据跟码)',stamps.length>40&&stampSet.length===1&&html.includes("window.__sfStyleVer='20261128e';"),'×'+stamps.length);
+assert('T5 版本戳 20261205a 全量唯一 (2026-11-10 海战移除批判据跟码)',stamps.length>40&&stampSet.length===1&&html.includes("window.__sfStyleVer='20261205a';"),'×'+stamps.length);
 const gf=fs.readFileSync(path.join(root,'dev/_game_files.txt'),'utf8');
-assert('T5 dev/_game_files.txt 同步升戳',gf.includes('v=20261128e')&&!gf.includes('20261105b'));
+assert('T5 dev/_game_files.txt 同步升戳',gf.includes('v=20261205a')&&!gf.includes('20261105b'));
 }
 
 t1(); t2(); t3(); t5();

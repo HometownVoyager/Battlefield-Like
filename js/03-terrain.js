@@ -2303,6 +2303,7 @@ OCC.dirty=r;
 function occDirtyClear(){ OCC.dirty=null; OCC.dirtyList=null; }
 function registerDynCollider(cx,cy,cz,w,h,d){
 const b=addBoxCollider(cx,cy,cz,w,h,d); // RGRID 增量注册已由 addBoxCollider 统一处理
+b.dyn=true; // ★2026-12-05 浮空膜修: 运行期临时盒 (残骸/限时补给箱) 标记 —— 不作弹坑支撑面 (04-collision _crTopCb), 沉没/到期摘盒后膜不悬空
 if(OCC.data){
 const i0=clamp(Math.floor((b.minX-0.6+OCC.off)/OCC.res),0,OCC.N-1),i1=clamp(Math.ceil((b.maxX+0.6+OCC.off)/OCC.res),0,OCC.N-1);
 const j0=clamp(Math.floor((b.minZ-0.6+OCC.off)/OCC.res),0,OCC.N-1),j1=clamp(Math.ceil((b.maxZ+0.6+OCC.off)/OCC.res),0,OCC.N-1);

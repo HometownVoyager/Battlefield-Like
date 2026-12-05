@@ -3741,3 +3741,19 @@ explodeAt 同式」（frameperf 并行批在案预存，正向+稳定性复核 3
 
 
 **2026-11-28 七项批 (骑姿×票账×油桶×巡飞×加固布娃娃×降落伞), 升戳 20261122b→20261128a (223处=index49+game_files45+戳钉探针37支129)。** ①载具骑姿: hardPoseCrouch 单源六入口蹲姿硬置+枪收起+下车还原+死在座记账(_diedSeated→playerAvatarDeath 蹲姿起手 _dfPose 快照/布娃娃 RAG_POSE 读 crouch)+Tank.die 尸体弹出车旁1.5m。②击杀账重做 (用户裁定): 车体统一3票3杀300分 (plane 250→300/Tank.die hull杀+3/Plane.die +1→+3), 旧 crewSlots+settleCrewSlotDeath 名额账整体删除, 乘员只算驾驶员1人 战报乘员×1, 有人车4票4杀/空车3票3杀, Bot击毁者补基础分。③F2截图: screenshotReq旗→24-main 渲染对后 scratch canvas 合成(3D+小地图)→toBlob→a.download, 不加 preserveDrawingBuffer, try/catch 护栏。④碾油桶: _tkCylCb 判定前置 TANK_STEP 早退之前(桶高1.1被可跨越早退吃), barrelCrushBlast 单源(复用 barrelBlast+takeDmg(400,ap)+自碾无账+连锁), 工兵油桶件1建造点+RGRID圆柱直插。⑤巡飞弹 fireLoiter 播种 loiterView=thirdPerson?1:0(1=背追) 第三人称发射进背追/U键切换保留; ⑤.5 LOITER_BOOST_DRAIN=1.5 加速期存续1.5×消耗。⑥布娃娃(加固)三轮裁定: 一版整体收紧(阻尼+冲量×0.4+maxForce450)被否=限制整体位移; 二版满轴距副锚全锁=过头(人形木板); 三版定稿=副锚软限位 RAG_STIFF_CFG={spine:0.10,neck:0.08,arm:0.09,leg:0.12} (每关节第二条P2P副锚沿部件自身Y轴同减轴距, 父子同减⇒A4零初错继承; 真cannon调参台 dev/_tune-ragdoll.js 实测 d=唯一旋钮/maxForce无关, 弯折带 普通173~179°/满轴距6~30°/定稿20~60°, 骨盆水平位移三档~3.2m相同=整体不受限)。⑦降落伞: 绳顶球冠方程解点(旧rimY-0.1悬空0.1m)+下端收敛点锚背包(Bot root局部/玩家 playerChuteFollow 单源+摇摆解析反解)。探针: 新 verify-ridepose-batch-20261128 正89/0+NEG九补丁21红定向 (桩 PointToPointConstraint 存 pivotA/pivotB=副锚几何行为断言; ★NEG锚必须单行—14-bots CRLF带换行from永不匹配; ★放桶选点搜空位螺旋重试—随机图布局不可复现固定坐标偶发假红)。判据跟走: verify-batch-20261114 T1a飞机票账改3/verify-zombie 建造菜单5→6/verify-aircollide ⑥-4 crew.kills 1→3/verify-specneut T5 +1→+3/frameperf2·3戳窗扩2026112x。回归: run-all -j12 r1 134/148暴露四支判据跟走+2偶发→修钉→r2 120/127 exit=0 墙钟136.6s=6在案稳定红对认零新增。详档 finished-docs/批-骑姿×票账×油桶×巡飞×加固布娃娃×降落伞-2026-11-28.md。
+
+## 一.130 弹坑浮空膜 × 建造锤动画重做 (2026-12-05, 待实机验收)
+
+用户两报批 (附 6 图), 升戳 20261128e→**20261205a** (217处=index 49+_game_files 45+戳钉探针 38 支 123; js 里的 ★20261128e 批次注记与 NEG 注释锚不动)。交付文档 finished-docs/批-弹坑浮空膜×建造锤动画重做-2026-12-05.md (实机验收清单 11 条)。
+
+**①弹坑浮空膜** (04-collision `_crTopCb` + 03-terrain `registerDynCollider`): 弹坑膜的逐顶点支撑面 `craterBoxTop` 原只排除 dead/noTop ⇒ 炮弹落在木箱/沙袋/油桶顶上时膜先骑在地物顶 (explodeAt 先 explosionFX 铺膜后 damageStructures 碎箱), 同一发爆炸再毁地物=膜悬空。修=支撑面只认永久件: 跳过 crush·flora·dGroup·roof·dyn 五类会消失的盒 (dyn 为新增标记, registerDynCollider 入口打标=载具残骸/限时补给箱); 膜改铺在其下方的地形/永久楼地面上。楼层板 ≥3.6m 本就在 2.2m 弹坑高度门外。
+
+**②建造锤动画重做** (10-viewmodel `buildHammer` + `vmHammerPose`): 病根=锤建模原点在锤头正下方 (绕锤头转) + 右腕按"袖口定住"反推 (绕肩端转) 且与锤子位姿各写各的。重做=刚体链: 锤原点移到握点、锤柄穿拳心; 前臂绕肘点 (袖管断口定住) 摆 26°; 锤头绕拳心在含竖直方向、正前偏左 45° 的竖直面里走 136° 大弧 (右上举 T → 过顶 ⊢ → 下缘落 └), 锤头长轴恒取弧面切向 (打击面领着走); 位姿全由几何量正交基解出。周期 1/2.6s 以触地为零点 (回弹→举锤→顿→二次加速落锤, 触地即停), 敲击序号 floor(x+0.06) 防重放, 沙袋读条仍 5 记; 左手扶桩让到落点左侧; 躯干带动+开工 0.2s 抬臂入场。出图 dev/_vmreload-view.js STATE=build 三轮迭代 (v1 弧面立在正前竖直面 ⇒ 落锤锤头正对镜头缩成一点, 读不出"砸下")。
+
+**探针**: 新 dev/verify-hammer-crater-20261205.js 正 **17/0** + --neg 五补丁八红对认 (入册 run-all)。**回归**: run-all 两轮——**首跑 135/147 抓到 2 个真回归**（桩 three `Matrix4.makeBasis` 缺失 → eng-batch2/crushdbg-zp 帧炸；frameperf2·3 戳正则窗口只到 11-29）→ 改标量欧拉解算 + 扩窗到 12 月后复绿；**修后 129/138 exit=0，墙钟 211s** = 6 支在案稳定红对认（tankai/probe-bots/phase2/phase3/willow/nade-trigger）+ 3 支偶发族（_audit-foliage-ref 3/3 过 · timestopfix 1/3 过 · loiterview 2/3 过），零新增稳定红。
+
+**实机关注点**: 见交付文档验收清单 (弹坑贴地四条 / 锤击七条)。已知口径: 取景按 16:9 设计, 4:3 下举锤相位的拳头贴近右缘。
+
+**顺带**: README §8 按月滚动 (11 月条目+补登 11-28 四批索引行滚入 finished-docs/变更记录-归档.md); verify-frameperf2/3 的戳正则窗口 (原只到 11-29) 扩到 12 月。
+
+**补登索引 (2026-11-28 四批, 本文件此前漏登; 戳序即批序)**: b 实机三症状批 载具友伤记账×油桶殉爆火光残留×观战 ESC 部署页 (戳 20261128a→b, finished-docs/批-友伤记账×油桶火光残留×观战ESC部署页-2026-11-28.md) · c 键位轮换批 3=军刀/4=AT雷/5=烟雾/N=选工事 (b→c, finished-docs/批-键位轮换-3军刀4AT雷5烟雾N选工事-2026-11-28.md) · d 工程兵大批 车内免箱修理×建造点池×丧尸 ZP 计费×拒马修复×建造得分 (c→d, finished-docs/批-工程兵修车×建造点池×丧尸计费×拒马修复-2026-11-28.md) · e 三项批 坦克碾碎迟滞×调试免费建造+观战禁建×双队 ZP 分池分显 (d→e, finished-docs/批-碾碎迟滞×调试免费建造×双队ZP分池-2026-11-28.md)。a 七项批 (载具骑姿等) 已在上文末段。

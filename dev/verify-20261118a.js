@@ -104,7 +104,7 @@ function ok(cond,label){
 if(cond){ PASS.push(label); console.log('  ✔ '+label); }
 else { FAILN++; console.log('  ✘ '+label); }
 }
-ok(html.includes("__sfStyleVer='20261128e'"),'前置: 版本戳 20261128e 在位 (index.html 内联)');
+ok(html.includes("__sfStyleVer='20261205a'"),'前置: 版本戳 20261205a 在位 (index.html 内联)');
 
 // ── 场地: 断崖公路 (开阔平地; 世界构建/部署链全通) ──
 const IDX_C=(()=>{ const c0=boot(0); return vm.runInContext('CAMPAIGNS.findIndex(c=>c.id==="canyon")',c0); })();
@@ -527,10 +527,10 @@ G('Object.assign(WX_CFG,{fireMul:1,fireDmgMul:1,burnDur:3.5,burnRateMul:1,stormE
 console.log('T6 版本戳');
 {
 const gf=fs.readFileSync(path.join(root,'dev/_game_files.txt'),'utf8');
-const stamps=[...html.matchAll(/20261128e/g)].length;
-ok(stamps>=48&&html.includes("window.__sfStyleVer='20261128e';")
-&&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261128e')).length===45
-&&!html.includes('20261117b')&&!gf.includes('20261117b'),'T6 ★版本戳 20261128e: index.html '+stamps+' 处 + __sfStyleVer + _game_files 45 行 + 旧 20261117b 清零 (跟码: 2026-11-10 海战移除批判据)');
+const stamps=[...html.matchAll(/20261205a/g)].length;
+ok(stamps>=48&&html.includes("window.__sfStyleVer='20261205a';")
+&&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261205a')).length===45
+&&!html.includes('20261117b')&&!gf.includes('20261117b'),'T6 ★版本戳 20261205a: index.html '+stamps+' 处 + __sfStyleVer + _game_files 45 行 + 旧 20261117b 清零 (跟码: 2026-11-10 海战移除批判据)');
 }
 
 console.log('verify-20261118a: PASS='+PASS.length+' FAIL='+FAILN+(NEG?' (--neg)':''));

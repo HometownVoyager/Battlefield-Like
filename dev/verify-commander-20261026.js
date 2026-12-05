@@ -383,7 +383,7 @@ const sidx=SRC('index.html');
 {
 const i25=sidx.indexOf('js/25-zombies.js'),i26=sidx.indexOf('js/26-commander.js'),i24=sidx.indexOf('js/24-main.js');
 assert('index.html: 26-commander 脚本行 (25-zombies 之后 24-main 之前) + 设置两按钮',
- sidx.includes('<script src="js/26-commander.js?v=20261128e"></script>')
+ sidx.includes('<script src="js/26-commander.js?v=20261205a"></script>')
  &&i25>=0&&i25<i26&&i26<i24
  &&sidx.includes('id="cmdFocusBtn"')&&sidx.includes('id="cmdSelfBtn"'));
 }
@@ -914,12 +914,12 @@ assert('index.html 脚本表 ↔ dev/_game_files.txt 双向一致 (序即载入�
  `index ${idxScripts.length} vs files ${gfFiles.length}`);
 assert('26-commander 载入位: 25-zombies 之后 (27-achievements 插其后, 24-main 收尾; 编制先于主循环; 2026-11-11 成就批判据跟码)',
  gfFiles.indexOf('26-commander.js')===gfFiles.indexOf('25-zombies.js')+1&&gfFiles.indexOf('26-commander.js')+1===gfFiles.indexOf('27-achievements.js')&&gfFiles.indexOf('27-achievements.js')+1===gfFiles.indexOf('24-main.js'));
-const stamps=[...idx.matchAll(/\?v=20261128e/g)].length;
-assert('版本戳 20261128e: index.html 全量脚本+样式戳 + __sfStyleVer + _game_files 全行 + 三探针 (2026-11-10 海战移除批判据跟码)',
- stamps>=44&&idx.includes("window.__sfStyleVer='20261128e';")
- &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261128e')).length===45
+const stamps=[...idx.matchAll(/\?v=20261205a/g)].length;
+assert('版本戳 20261205a: index.html 全量脚本+样式戳 + __sfStyleVer + _game_files 全行 + 三探针 (2026-11-10 海战移除批判据跟码)',
+ stamps>=44&&idx.includes("window.__sfStyleVer='20261205a';")
+ &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261205a')).length===45
  &&['dev/verify-animfix-20261012.js','dev/verify-hudfix-20261007.js','dev/verify-perf-20261024.js']
-  .every(f=>SRC(f).includes('20261128e')));
+  .every(f=>SRC(f).includes('20261205a')));
 
 const i18n=SRC('js/00b-i18n.js');
 const keys=['指挥官','通讯仪','指挥地图','布势阶段','指挥读条','减速消耗读条','减速对我无效',

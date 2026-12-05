@@ -122,11 +122,15 @@ g.add(b);
 bx(vmMats.wood,0.06,0.015,0.03, 0,0.035,0,g);
 return g;
 }
+// ★2026-12-05 锤击动画重做: 建模原点 = **握点 (拳心)**, 柄沿 +y 伸向锤头 —— 旧版原点建在锤头正下方
+//   (柄向 -y 下垂 0.17m), 位姿字面量绕的自然是锤头 (用户实报"锤子以锤头处为轴旋转")。
+//   锤头长轴沿 z, **打击面在 +z**: 驱动端把锤头长轴取摆弧切向 (打击面领着走), 见 vmHammerPose。
 function buildHammer(){
 const g=new THREE.Group();
-bx(vmMats.wood,0.022,0.24,0.022, 0,-0.05,0, g);
-bx(vmMats.gun,0.045,0.05,0.1, 0,0.075,0, g);
-bx(vmMats.gunL,0.024,0.024,0.026, 0,0.075,0.062, g);
+bx(vmMats.wood,0.028,0.33,0.028, 0,0.095,0, g);        // 柄: y −0.07..+0.26 (下端露出拳外 7cm)
+bx(vmMats.gun,0.056,0.062,0.13, 0,0.25,0, g);          // 锤头: 长轴沿 z
+bx(vmMats.gunL,0.04,0.04,0.028, 0,0.25,0.078, g);      // 打击面 (+z)
+bx(vmMats.gunL,0.034,0.034,0.02, 0,0.25,-0.074, g);    // 顶帽端 (−z)
 return g;
 }
 // 持枪手位 (2026-10-05 用户实报"左胳膊太靠右, 像右肩上长了两个胳膊"重摆):
@@ -255,6 +259,49 @@ function vmPalmOf(pos,rot){              // 腕位 → 掌位 (默认握位的�
 const o=vmRotXyzV(0,0,-VM_PALM_L,rot.x,rot.y,rot.z);
 _vmPalm.x=pos.x+o.x; _vmPalm.y=pos.y+o.y; _vmPalm.z=pos.z+o.z;
 return _vmPalm;
+}
+// ── 建造锤击驱动 (★2026-12-05 锤击动画重做, 用户实报"锤子以锤头处为轴旋转, 右臂以肩部为轴旋转, 完全是错乱的") ──
+// 病根两条: ① buildHammer 原点建在锤头正下方 ⇒ 位姿字面量绕的是锤头; ② 右腕按"袖口 (local +0.25z) 定住"反推
+//   = 绕肩端转, 且与锤子位姿各写各的 ⇒ 锤子悬在左手右侧、右臂整条沉到画面下缘外 (离屏基线实测右掌 y=-0.53)。
+// 口径 = **刚体链**: 锤柄穿拳心 (握点 = 拳心), 前臂绕**肘点** (袖管断口, 全程定住) 摆弧, 锤头绕拳心走大弧。
+//   臂姿/腕位/锤姿一律由三个几何量解出 (握点 G = 肘 + 里程·fwd / 前臂朝向 fwd / 柄朝向 hd), **不许再手调腕位字面量**。
+// 摆弧面 (出图定稿, v1 把弧面立在正前竖直面里 ⇒ 落锤相位锤柄指进屏幕深处、锤头正对镜头缩成一个点, 读不出"砸下"):
+//   含**竖直方向**的水平朝向偏左 45° 的竖直面 —— 举锤柄竖直前倾左 18° (锤头右上, "T") → 过顶柄指左前 (锤头竖杆, "⊢")
+//   → 落锤柄 154° 朝下·前·左 (锤头横在画面下缘, "└"); 锤头长轴恒取弧面切向 = 打击面领着锤头走。
+// 坐标 = inner 局部 (根 = HIP 位姿, build 态只叠躯干带动/入场不叠常驻俯仰): 镜头在 local (-0.17,+0.185,+0.38);
+//   vmCamera 竖直 FOV 56 ⇒ 深 d 处半高 0.532d / 半宽 0.945d (16:9)。
+const HM_ELBOW=[0.0118,-0.1973,-0.0136]; // 肘点 (= 袖管断口; 镜头系 (0.182,-0.382,-0.394): 头右下前方, 画面下缘外)
+const HM_ARM=0.34;                       // 肘点 → 拳心里程 (拳心 local -0.09 + 袖管断口 +0.25; buildArms 同源)
+const HM_FWC=[0.3329,0.9421,-0.0482], HM_FWI=[0.0112,0.9294,-0.37];     // 举锤 / 落锤 两相的前臂朝向 (肘→拳; 摆幅 ≈26°)
+const HM_HDC=[-0.2185,0.9511,-0.2185], HM_HDI=[-0.3101,-0.8988,-0.3101]; // 举锤 / 落锤 柄朝向 (拳→锤头); 夹角 136°
+const _hmOm=Math.acos(HM_HDC[0]*HM_HDI[0]+HM_HDC[1]*HM_HDI[1]+HM_HDC[2]*HM_HDI[2]), _hmSo=Math.sin(_hmOm);   // 摆幅 (弧度)
+const HM_HN=(()=>{ const a=HM_HDC,b=HM_HDI, x=a[1]*b[2]-a[2]*b[1], y=a[2]*b[0]-a[0]*b[2], z=a[0]*b[1]-a[1]*b[0];
+const l=Math.hypot(x,y,z); return V3(x/l,y/l,z/l); })();        // 摆弧面法向 (装载期算一次)
+const _hmF=V3(0,0,0), _hmH=V3(0,0,0), _hmX=V3(0,0,0), _hmY=V3(0,0,0), _hmZ=V3(0,0,0);
+// 正交基 → three 默认 XYZ 欧拉角 (R = Rx·Ry·Rz, 与 Euler.setFromRotationMatrix 的 XYZ 分支同式): 标量自算, 不走
+//   Matrix4.makeBasis / Quaternion.setFromRotationMatrix —— 桩 three 沙箱 (eng-batch2 / crushdbg-zp 等推主循环的探针)
+//   的 Matrix4 没有这些便捷法, 首版每帧 TypeError 被帧护栏截断 ⇒ 建造落成判据连环假红 (run-all 抓到)。
+function vmBasisEuler(out,X,Y,Z){ out.set(Math.atan2(-Z.y,Z.z), Math.asin(clamp(Z.x,-1,1)), Math.atan2(-Y.x,X.x)); return out; }
+// s: 0 = 举锤到位, 1 = 落锤到位。返回右手 override 槽 (_ovR), 锤件位姿同帧写进 VM.hammerM (零分配: 全走模块级槽)。
+function vmHammerPose(s){
+const F=_hmF, H=_hmH;
+F.set(HM_FWC[0]+(HM_FWI[0]-HM_FWC[0])*s, HM_FWC[1]+(HM_FWI[1]-HM_FWC[1])*s, HM_FWC[2]+(HM_FWI[2]-HM_FWC[2])*s).normalize();
+const wa=Math.sin((1-s)*_hmOm)/_hmSo, wb=Math.sin(s*_hmOm)/_hmSo;       // 柄朝向球面插值 (绕拳心等角速)
+H.set(HM_HDC[0]*wa+HM_HDI[0]*wb, HM_HDC[1]*wa+HM_HDI[1]*wb, HM_HDC[2]*wa+HM_HDI[2]*wb);
+// 拳心 = 肘 + 里程·fwd; 臂组枢轴在腕 (拳心 local -0.09) ⇒ 腕 = 拳心 − VM_PALM_L·fwd
+const gx=HM_ELBOW[0]+HM_ARM*F.x, gy=HM_ELBOW[1]+HM_ARM*F.y, gz=HM_ELBOW[2]+HM_ARM*F.z;
+_ovR.pos.set(gx-VM_PALM_L*F.x, gy-VM_PALM_L*F.y, gz-VM_PALM_L*F.z);
+// 臂正交基: z = 袖管朝向 (腕→肘), x = 画面右向在垂直 z 平面内的投影 (手宽轴保水平), y = z×x
+const Z=_hmZ; Z.set(-F.x,-F.y,-F.z);
+const k=Z.x;                                   // (1,0,0)·Z
+const X=_hmX; X.set(1-k*Z.x, -k*Z.y, -k*Z.z).normalize();
+const Y=_hmY; Y.crossVectors(Z,X);
+vmBasisEuler(_ovR.rot,X,Y,Z);
+// 锤正交基: y = 柄朝向, z = 摆弧切向 (⊥柄、在弧面内 ⇒ 打击面领着锤头走), x = y×z
+const P=_hmZ; P.crossVectors(HM_HN,H).normalize();
+X.crossVectors(H,P);
+VM.hammerM.position.set(gx,gy,gz); vmBasisEuler(VM.hammerM.rotation,X,H,P);
+return _ovR;
 }
 // ── 左臂位姿单源 (2026-10-12 用户实报"很多动作左臂仍太靠右, 看起来像长在右肩上") ───────────────
 // 病根: buildArms (09-weapons) 的臂组**枢轴在手腕**, 袖管沿手局部 +z (镜头方向) 后延 0.25m。
@@ -904,24 +951,33 @@ if(k>0.88) vmPlayOnce('b4',()=>AudioSys.click(1300,0.22,0.03));
       // 工程锤击建造: 右手抡锤反复敲击, 结束后工事落成
       // ★2026-11-20 三轮实机反馈批: 左手动作态还臂 —— "左手扶桩" (handLOverride) 是真动作, 持刀态
       //   进建造必须把左臂还回来; 收尾按当前武器还原 (见下面两个出口)。
+      // ★2026-12-05 锤击动画重做 (用户实报"锤子以锤头处为轴旋转, 右臂以肩部为轴旋转, 完全错乱"): 右臂 + 锤
+      //   改走 vmHammerPose 刚体链 (锤柄穿拳心 / 前臂绕肘点摆弧 / 锤头右上→过顶→下缘大弧, 见其头注);
+      //   旧写法 = 锤子位姿与右腕位姿各写各的 (锤绕锤头转、腕绕肩端转) 已整段退场。
       VM.arms.L.visible=true;
       if(!VM.hammerM){ VM.hammerM=buildHammer(); VM.inner.add(VM.hammerM); }
       VM.hammerM.visible=true; g.gun.visible=false;
       VM.reloadRocket&&(VM.reloadRocket.visible=false);
-      const cyc=(VM.stateT*2.6)%1;
-      const swing=cyc<0.45? ss(cyc,0.05,0.45) : 1-ss(cyc,0.45,0.72);
-      // ★2026-09-28 阶段三 P1 (用户实报"锤击时上臂绕手腕大幅甩动"): buildArms 臂组的枢轴在**手腕**
-      // (袖子段向 +z 后方延伸 0.25m), 旧 rot.x 到 -1.15 rad = 整条上臂绕拳头抡 —— 视觉即"转轴长在手上"。
-      // 修法 = 肩点补偿: 手臂只摆 ±0.6 rad, 位置按绕肩端 (local +0.25z) 旋转的几何逐帧补回 ⇒ 袖子端
-      // 定住、手腕走弧线, 真正的大幅抡击交给独立挂载的锤子本体 (rotation.x 加深到 -1.6 rad)。
-      const th=-0.2-swing*0.6;
-      VM.hammerM.position.set(0.09,-0.16+swing*0.2,-0.22);
-      VM.hammerM.rotation.set(-0.35-swing*1.25,0.3,0.15);
-      handROverride=_ovR, handROverride.pos.set(0.09,-0.17+0.25*(Math.sin(th)-Math.sin(-0.2)),-0.14-0.25*(Math.cos(th)-Math.cos(-0.2))), handROverride.rot.set(th,0.15,0);
-      handLOverride=vmHandLFix(-0.06,-0.13,-0.2,0.35,0,0);
-      rx+=0.12; oy-=0.02;
-      const ki=Math.floor(VM.stateT*2.6);
-      if(cyc>0.72) vmPlayOnce('bk'+ki,()=>{
+      // 相位 (周期 1/2.6s, 与旧版同频同敲击数 5 记): **周期以触地为零点** —— cyc 0→0.06 触地回弹 (hs 1→0.82)
+      //   → 0.06→0.66 举锤 (→0) → 0.66→0.74 顶上顿 → 0.74→1 二次加速落锤 (→1, 回到零点触地)。
+      //   hs = 摆弧参数 (0 举到位 / 1 落到位), 落锤到位即停 = 触地顿帧。+0.06 相位偏置 = 开工第一帧落在"回弹→举锤"
+      //   起点 (不是触地帧), 入场即举锤且首帧不误触发敲击音。
+      const cyc=(VM.stateT*2.6+0.06)%1;
+      let hs;
+      if(cyc<0.06) hs=1-0.18*ss(cyc,0,0.06);
+      else if(cyc<0.66) hs=0.82*(1-ss(cyc,0.06,0.66));
+      else if(cyc<0.74) hs=0;
+      else { const t2=(cyc-0.74)/0.26; hs=t2*t2; }
+      handROverride=vmHammerPose(hs);
+      // 左手扶桩: 让到落点左侧 (锤头落点镜头系 x≈+0.10, 左拳 x≈-0.08 —— 不砸自己手)
+      handLOverride=vmHandLFix(-0.25,-0.12,-0.16,0.4,0,0);
+      // 躯干带动 + 入场: 举锤微后坐 / 落锤前压下压 / 触地一顿 (jolt, 开工头 0.2s 内不触发) / 开工头 0.2s 从画面下方抬双臂入场 (同 draw 口径)
+      const lunge=hs*hs, jolt=(cyc<0.2&&VM.stateT>0.2)?1-ss(cyc,0,0.2):0, intro=1-ss(VM.stateT,0,0.2);
+      oz+=-0.012*lunge+0.008*(1-hs); oy+=-0.004*lunge-0.005*jolt-0.22*intro; rx+=-0.02*lunge-0.012*jolt+0.55*intro;
+      // 敲击音/尘: 触地零点后 0.16 周期内放一次; 敲击序号 = floor(x+0.06) —— 触发窗跨周期整数点 (x∈[k-0.06,k+0.10)),
+      //   用 floor(x) 当序号会在同一锤里换号放两次。开工头 0.2s 不触发 (入场帧 cyc=0.06 落在窗内)。
+      const ki=Math.floor(VM.stateT*2.6+0.06);
+      if(cyc<0.16&&VM.stateT>0.2) vmPlayOnce('bk'+ki,()=>{
         AudioSys.click(rand(420,560),0.4,0.07);
         AudioSys.metalSlide(0.08,0.05,900,400);
         const pb=player.pendingBuild;

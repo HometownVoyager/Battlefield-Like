@@ -110,7 +110,7 @@ if(!err0){ try{ G('if(!player.alive||!player.deployed) deployPlayer();'); }catch
 if(err0||!G('player.alive')){ console.log('  ✘ 开局/部署失败 '+(err0||'player.alive=false')); process.exit(1); }
 G('pointerLocked=true;');   // 19-input 战斗键总门 (!alive||!pointerLocked, :208) — 沙箱无 pointerlockchange, 直置 (throwq 批同款)
 G('__step(3);');            // 等 VM 回 idle (部署装备链跑完)
-ok(html.includes("__sfStyleVer='20261128e'"),'前置: 版本戳 20261128e 在位 (index.html 内联)');
+ok(html.includes("__sfStyleVer='20261205a'"),'前置: 版本戳 20261205a 在位 (index.html 内联)');
 
 // ══ T0 源码锚 ══
 console.log('T0 源码锚');
