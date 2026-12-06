@@ -155,7 +155,7 @@ ok(html.indexOf('<b>Tab</b> 战场记分板</div>')<0,'T5 旧版帮助行 (无F1
 console.log('── T6 版本戳唯一 ──');
 {
 const stamps=[...html.matchAll(/v=(\d{8}[a-z]?)/g)].map(m=>m[1]);
-ok(new Set(stamps).size===1&&stamps[0]==='20261205a','T6 全部引用同一版本戳 '+stamps[0]+' (共 '+stamps.length+' 处)');
+ok(new Set(stamps).size===1&&stamps[0]==='20261206a','T6 全部引用同一版本戳 '+stamps[0]+' (共 '+stamps.length+' 处)');
 }
 console.log('\n合计: '+pass+' 通过 / '+fail+' 失败');
 if(fails.length){ console.log('失败项:'); fails.forEach(f=>console.log('  ✗ '+f)); process.exitCode=1; }

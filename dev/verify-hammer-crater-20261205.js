@@ -23,7 +23,7 @@
 const fs=require('fs'),path=require('path'),vm=require('vm');
 const root=path.resolve(__dirname,'..');
 const NEG=process.argv.includes('--neg');
-const STAMP='20261205a';
+const STAMP='20261206a';
 const OK=[],BAD=[];
 function assert(name,cond,detail){ (cond?OK:BAD).push(name); console.log(`  ${cond?'✓':(NEG?'✗ [阴性] ':'✗ ')}${name}${detail?'  '+detail:''}`); }
 function section(t){ console.log('\n══ '+t+' ══'); }

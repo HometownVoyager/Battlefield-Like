@@ -88,8 +88,8 @@ const NEG=process.argv.includes('--neg');
 const NEG_PATCHES=[
 // NEG-A (index 0): 摘 playerFireTick 里 LMB→startMelee('thrust') 那行 ⇒ LMB 端到端/刺恰-45 定向红
 {file:'js/20-player.js',from:"if(!player.fireHeld) startMelee('thrust');",to:""},
-// NEG-B (index 1): 刺击 damage 调用改字面 110 ⇒ "满血单刺不杀" (45→110 直接击杀) 定向红 (★2026-12-06 锚跟码: 结算行带疾跑 mul)
-{file:'js/18-game.js',from:"sr.sol.damage(Math.round((kind==='chop'?def.chopDmg:def.thrustDmg)*mul),player,false);",to:"sr.sol.damage(110,player,false);"},
+// NEG-B (index 1): 刺击 damage 调用改字面 110 ⇒ "满血单刺不杀" (45→110 直接击杀) 定向红 (★2026-12-06 锚跟码: 结算行带疾跑 mul; 劈分支保留 = 隔离证明)
+{file:'js/18-game.js',from:"sr.sol.damage(Math.round((kind==='chop'?def.chopDmg:def.thrustDmg)*mul),player,false);",to:"sr.sol.damage(Math.round((kind==='chop'?def.chopDmg:110)*mul),player,false);"},
 // NEG-C (index 2): 摘 19-input 军刀右键分流门的 startMelee('slash') 行 ⇒ RMB 真事件端到端 定向红
 {file:'js/19-input.js',from:"startMelee('slash');",to:"/*NEG-C*/"},
 // NEG-D (index 3): 摘 'nade' 投掷弧收尾的还臂行 (★三轮批修1) ⇒ 持刀投弹收尾藏回 定向红
@@ -261,6 +261,39 @@ if(err||G('player.alive')!==true){ console.log('  ✘ '+label+' 开局/部署失
 G(HELPERS);
 return {ctx,G};
 }
+
+// ── T11 沙箱代码 (★2026-12-06 军刀批): 正常模式与 NEG-F 共用。★必须定义在顶层 ——
+//   正常模式全量判据包在 if(!NEG) 块里, NEG 模式整块跳过; 首版定义在块内 ⇒ NEG-F 引用 ReferenceError (run-all 只跑正常模式抓不到)。
+const T11_RUN=`(function(){
+try{
+var out={};
+player.hp=100; player.alive=true;
+_toSabre(); _vmIdle(); updateViewModel(1/60,player);
+var c=Math.cos(SABRE_ROLL), sn=Math.sin(SABRE_ROLL);
+out.gunRz=VM.gunParts.gun.rotation.z; out.rootRz=VM.root.rotation.z;
+out.handDev=Math.hypot(VM.arms.R.position.x-(0.014*c+0.062*sn),VM.arms.R.position.y-(0.014*sn-0.062*c),VM.arms.R.position.z-0.10);
+var wg=worldGunModel('sabre',0,'sabre'); out.wgN=wg.children.length; out.bevN=0; out.bevTri=0; out.cylN=0; out.boxN=0;
+wg.traverse(function(o){ if(!o.isMesh) return;
+if(o.material===vmMats.bladeE){ out.bevN++; out.bevTri+=Math.round(o.geometry.attributes.position.array.length/9); }
+var pm=o.geometry&&o.geometry.parameters; if(pm&&pm.radiusTop!==undefined) out.cylN++;   // 圆柱/锥台件 (护手/铜箍)
+else if(pm&&pm.width!==undefined&&o.material!==vmMats.bladeE&&o.material!==vmMats.blade&&o.material!==vmMats.gun) out.boxN++; });   // 纯盒件 (刀身三件是自建 BufferGeometry, 不算盒)
+var rng=_findRange(); if(!rng) return {err:'无靶场'};
+_place(rng);
+var sv=combatants.slice(); combatants.length=0; combatants.push(player);
+var gy=heightAt(rng.x,rng.z);
+var B1=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B1);
+player.sprinting=true; _lmb();
+out.spState=VM.state; out.spKind=VM.meleeKind; out.spFlag=player.meleeSprint;
+_vmSwing(60); out.spHp=B1.hp; combatants.splice(combatants.indexOf(B1),1);
+player.sprinting=false;
+var B2=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B2);
+_lmb(); out.nFlag=player.meleeSprint; _vmSwing(60); out.nHp=B2.hp; combatants.splice(combatants.indexOf(B2),1);
+var B3=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B3);
+player.sprinting=true; _lmb(); player.sprinting=false; _vmSwing(60); out.cHp=B3.hp; combatants.splice(combatants.indexOf(B3),1);
+combatants.length=0; for(var i=0;i<sv.length;i++) combatants.push(sv[i]);
+return out;
+}catch(e){ return {err:String(e&&e.stack||e)}; }
+})()`;
 
 // ═══════════════════ 正常模式: 全量判据 ═══════════════════
 if(!NEG){
@@ -622,38 +655,7 @@ const p10c=G('_meleeP3("chop",42,0.7)');
 ok(p10c.zMin<=-1.0,'T10 ★3P劈立刃: gunZ 谷 ≤−1.0 (实测 '+p10c.zMin.toFixed(3)+')');
 }
 
-// ── 源码防回退 (关键单源/数值) ──
-// ── T11 (★2026-12-06 军刀批): 立刃举刀 / 刃口件形 / 疾跑出手加伤 —— 正常模式与 NEG-F 共用同一段沙箱代码 ──
-const T11_RUN=`(function(){
-try{
-var out={};
-player.hp=100; player.alive=true;
-_toSabre(); _vmIdle(); updateViewModel(1/60,player);
-var c=Math.cos(SABRE_ROLL), sn=Math.sin(SABRE_ROLL);
-out.gunRz=VM.gunParts.gun.rotation.z; out.rootRz=VM.root.rotation.z;
-out.handDev=Math.hypot(VM.arms.R.position.x-(0.014*c+0.062*sn),VM.arms.R.position.y-(0.014*sn-0.062*c),VM.arms.R.position.z-0.10);
-var wg=worldGunModel('sabre',0,'sabre'); out.wgN=wg.children.length; out.bevN=0; out.bevTri=0; out.cylN=0; out.boxN=0;
-wg.traverse(function(o){ if(!o.isMesh) return;
-if(o.material===vmMats.bladeE){ out.bevN++; out.bevTri+=Math.round(o.geometry.attributes.position.array.length/9); }
-var pm=o.geometry&&o.geometry.parameters; if(pm&&pm.radiusTop!==undefined) out.cylN++;   // 圆柱/锥台件 (护手/铜箍)
-else if(pm&&pm.width!==undefined&&o.material!==vmMats.bladeE&&o.material!==vmMats.blade&&o.material!==vmMats.gun) out.boxN++; });   // 纯盒件 (刀身三件是自建 BufferGeometry, 不算盒)
-var rng=_findRange(); if(!rng) return {err:'无靶场'};
-_place(rng);
-var sv=combatants.slice(); combatants.length=0; combatants.push(player);
-var gy=heightAt(rng.x,rng.z);
-var B1=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B1);
-player.sprinting=true; _lmb();
-out.spState=VM.state; out.spKind=VM.meleeKind; out.spFlag=player.meleeSprint;
-_vmSwing(60); out.spHp=B1.hp; combatants.splice(combatants.indexOf(B1),1);
-player.sprinting=false;
-var B2=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B2);
-_lmb(); out.nFlag=player.meleeSprint; _vmSwing(60); out.nHp=B2.hp; combatants.splice(combatants.indexOf(B2),1);
-var B3=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B3);
-player.sprinting=true; _lmb(); player.sprinting=false; _vmSwing(60); out.cHp=B3.hp; combatants.splice(combatants.indexOf(B3),1);
-combatants.length=0; for(var i=0;i<sv.length;i++) combatants.push(sv[i]);
-return out;
-}catch(e){ return {err:String(e&&e.stack||e)}; }
-})()`;
+// ── T11 (★2026-12-06 军刀批): 立刃举刀 / 刃口件形 / 疾跑出手加伤 (沙箱代码 T11_RUN 见顶层定义, NEG-F 共用) ──
 section('T11 军刀批 20261206: 立刃举刀 (刀轴滚转承载) / 刃口件形 / 疾跑出手加伤');
 {
 const R0V=G('SABRE_ROLL');
@@ -674,6 +676,7 @@ ok(s09.includes('局部 -X = 刃口侧')&&s10.includes('const SABRE_ROLL=1.0;')&
 'T11 ★源码锚: 刃口约定 (建模局部 -X) / 立刃角单源 / 斩式 θ 口径 (画面内扫击段逐位=三轮批定稿曲线)');
 }
 
+// ── 源码防回退 (关键单源/数值) ──
 section('源码防回退');
 {
 const s09a=SRC('js/09a-defs.js'), s19=SRC('js/19-input.js'), s18=SRC('js/18-game.js'),
@@ -878,8 +881,8 @@ const {G}=bootStart(CAMPI,[5],'NEG-F');
 const r=G(T11_RUN);
 if(r.err){ ok(false,'NEG-F 异常 '+r.err); }
 else{
-ok(r.spFlag===false&&r.spHp===55,'NEG-F [期望红] 疾跑左键刺起手落账 + ×1.5 结算 (flag='+r.spFlag+', 靶血 '+r.spHp+')');
-ok(r.cHp===55,'NEG-F [期望红] 途中松 Shift 不回退 (靶血 '+r.cHp+')');
+ok(r.spFlag===true&&r.spHp===32,'NEG-F [期望红] 疾跑左键刺起手落账 + ×1.5 结算 (flag='+r.spFlag+', 靶血 '+r.spHp+')');
+ok(r.cHp===32,'NEG-F [期望红] 途中松 Shift 不回退 (靶血 '+r.cHp+')');
 ok(r.nFlag===false&&r.nHp===55,'NEG-F [期望绿·隔离证明] 非疾跑起手照常 45 (靶血 '+r.nHp+')');
 ok(Math.abs(r.gunRz-G('SABRE_ROLL'))<1e-6&&r.handDev<1e-6,'NEG-F [期望绿·隔离证明] 立刃举刀不受影响');
 }
