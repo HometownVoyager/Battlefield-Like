@@ -1748,6 +1748,7 @@ else{
 // ★2026-11-28 骑姿批: 死在车里把死亡落点弹出车旁 1.5m (与下面 crewBot 阵亡落点同口径) —— 否则就地倒下
 //   的尸体与死亡环绕镜头都埋在车体模型里 (playerAvatarDeath 从骑乘蹲姿快照倒地, 见 11-soldiers hardPoseCrouch)。
 player.pos.set(this.pos.x+Math.sin(this.yaw)*1.5,this.pos.y,this.pos.z+Math.cos(this.yaw)*1.5);
+player.bailProtT=0;                             // ★2026-12-08 逃生批: 车毁人亡链不吃逃生保护 (保护只盖"弹出后的爆风/火烧", 见 18-game damage)
 player.damage(999,attacker,false);              // 既有链: 自己 -1 票 +1 死 + 击杀者 +1 杀 + 记分
 }
 }else{

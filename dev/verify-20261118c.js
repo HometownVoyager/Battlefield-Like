@@ -86,15 +86,15 @@ else { FAILN++; console.log('  ✘ '+label); }
 }
 
 // ══ T0 版本戳 ══
-console.log('T0 版本戳 20261208a');
+console.log('T0 版本戳 20261208b');
 {
-const stamps=[...html.matchAll(/20261208a/g)].length;
-ok(stamps>=48&&html.includes("window.__sfStyleVer='20261208a';")
-&&html.includes('css/style.css?v=20261208a')
-&&!html.includes('20261118b'),'T0a ★版本戳 20261208a: index.html '+stamps+' 处 + __sfStyleVer + css 链 + 旧 20261118b 清零');
+const stamps=[...html.matchAll(/20261208b/g)].length;
+ok(stamps>=48&&html.includes("window.__sfStyleVer='20261208b';")
+&&html.includes('css/style.css?v=20261208b')
+&&!html.includes('20261118b'),'T0a ★版本戳 20261208b: index.html '+stamps+' 处 + __sfStyleVer + css 链 + 旧 20261118b 清零');
 const gf=fs.readFileSync(path.join(root,'dev/_game_files.txt'),'utf8');
 const gl=gf.split(/\r?\n/).filter(l=>l.includes('?v='));
-ok(gl.length===45&&gl.every(l=>l.endsWith('?v=20261208a'))&&!gf.includes('20261118b'),'T0b ★_game_files.txt 45 行全 20261208a (旧戳清零)');
+ok(gl.length===45&&gl.every(l=>l.endsWith('?v=20261208b'))&&!gf.includes('20261118b'),'T0b ★_game_files.txt 45 行全 20261208b (旧戳清零)');
 }
 
 // ══ T1 批① 低弹变红 ══

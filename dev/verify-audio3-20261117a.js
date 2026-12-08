@@ -111,7 +111,7 @@ let IDX=0; { const c0=boot(0); IDX=vm.runInContext('CAMPAIGNS.findIndex(c=>c.id=
 const ctx=boot(IDX,true);
 const SH=ctx2=>s=>vm.runInContext(s,ctx2);
 const Gm=SH(ctx);
-ok(html.includes("__sfStyleVer='20261208a'"),'前置: 版本戳 20261208a 在位 (index.html 内联)');
+ok(html.includes("__sfStyleVer='20261208b'"),'前置: 版本戳 20261208b 在位 (index.html 内联)');
 ok(Gm('player.alive')===true,'前置: 开局/部署成功 (normandy)');
 
 // ══ T1 契约不破 ══
@@ -182,7 +182,7 @@ ok(src16.includes("nose==='radial'?'planeRadial':'planeInline'")===true&&src16.i
 ok(src15d.includes("createEngine(this.kind==='boat'?'boat':'amph')")===true&&src15d.includes("AudioSys.cannon('naval_'+this.key")===true&&src15d.includes("AudioSys.gunshot('navalSec'")===true&&src15d.includes("AudioSys.gunshot('navalMG'")===true&&src15d.includes("AudioSys.explosion('torpedo'")===true,'T4i 海战: amph/boat 基档 + naval_<key> 舰炮 + navalSec/navalMG + torpedo 档');
 ok(src15f.includes("AudioSys.cannon('battery'")===true&&src15f.includes("AudioSys.explosion('batterydie'")===true,'T4j 海防炮 battery + batterydie 档');
 ok(src15c.includes("AudioSys.createEngine('tankSmall')")===true,'T4k 幽灵坦克 tankSmall 档 (开火静音红线不动)');
-ok(src13.includes("AudioSys.createEngine('loiter')")===true&&src13.includes("AudioSys.explosion('loiter'")===true&&src13.includes("AudioSys.cannon('rocket_'+(def.sid||'bazooka')")===true&&src13.includes("explodeAt(n.pos,n.thrower,undefined,true,'frag')")===true&&src13.includes("AudioSys.explosion('bomb'")===true&&src13.includes("AudioSys.explosion('atcharge'")===true&&src13.includes("AudioSys.explosion('mortar'")===true,'T4l 巡飞弹 loiter 引擎/爆档 + rocket_<sid> 火箭档 + frag(explodeAt 传 kind)/bomb/atcharge/mortar 爆炸档');
+ok(src13.includes("AudioSys.createEngine('loiter')")===true&&src13.includes("AudioSys.explosion('loiter'")===true&&src13.includes("AudioSys.cannon('rocket_'+(def.sid||'bazooka')")===true&&src13.includes("explodeAt(n.pos,n.thrower,NADE_BLAST.frag.r,true,'frag')")===true&&src13.includes("AudioSys.explosion('bomb'")===true&&src13.includes("AudioSys.explosion('atcharge'")===true&&src13.includes("AudioSys.explosion('mortar'")===true,'T4l 巡飞弹 loiter 引擎/爆档 + rocket_<sid> 火箭档 + frag(explodeAt 传 kind)/bomb/atcharge/mortar 爆炸档');
 ok(src15b.includes("AudioSys.createEngine('truck')")===true&&src15b.includes("AudioSys.explosion('truckdie'")===true&&src15b.includes('this.engine.update(42+Math.abs(this.vel)*9')===true,'T4m ★卡车首配引擎: createEngine(truck)+update 频响+truckdie 档');
 ok(src20a.includes('AudioSys.gunshot(mgSid(mg.def),0,0);')===true,'T4n 枪座玩家 MG 走 mgSid 分档 verbatim');
 

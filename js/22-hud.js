@@ -1392,7 +1392,7 @@ if(nadeWarnT>0){
 		if(player.onVehicle&&player.onVehicle.kind==='plane'){
 			nw.textContent=t('⚠ 离地过近 ⚠');
 		}else if(typeof nadeMinDist==='number'&&nadeMinDist!==null){
-			nw.textContent=t('⚠ 手雷 {0}m ⚠',nadeMinDist.toFixed(1));
+			nw.textContent=t('⚠ 手雷落点 {0}m ⚠',nadeMinDist.toFixed(1));   // ★2026-12-08 预警批: 报落点距离 (威胁判定给的 n.threatD), 不再报弹体当前位置
 		}else{
 			nw.textContent=t('⚠ 手雷 ⚠');
 		}

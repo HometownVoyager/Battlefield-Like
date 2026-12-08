@@ -175,12 +175,12 @@ ok(r.vis===true&&r.occ===true,'T4 行为: 光锥可见 + occD 缓存在位');
 }
 }
 
-console.log('── T5 版本戳 20261208a ──');
+console.log('── T5 版本戳 20261208b ──');
 {
 const stamps=[...new Set([...html.matchAll(/<script src="js\/[^"?]+\?v=([^"]+)"/g)].map(m=>m[1]))];
-ok(stamps.length===1&&stamps[0]==='20261208a','T5 全部 js 引用同一版本戳 '+stamps.join(','));
+ok(stamps.length===1&&stamps[0]==='20261208b','T5 全部 js 引用同一版本戳 '+stamps.join(','));
 const gf=read('dev/_game_files.txt');
-ok(!gf.includes('v=20260928h')&&gf.includes('v=20261208a'),'T5 dev/_game_files.txt 同步升戳');
+ok(!gf.includes('v=20260928h')&&gf.includes('v=20261208b'),'T5 dev/_game_files.txt 同步升戳');
 }
 
 console.log(FAILS?('\n✗ verify-perf-20261024: '+FAILS+' 项失败'):'\n✓ verify-perf-20261024: 全部通过 ('+PASS+' 项)');

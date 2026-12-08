@@ -152,10 +152,29 @@ if(!playerChuteMesh){ playerChuteMesh=mkChute(); scene.add(playerChuteMesh); }
 showScorePop('跳伞! 自动脱离');
 }else if(v&&v.pos){
 p.vel.set(0,0,0);
-let px=v.pos.x+3.4, pz=v.pos.z;
+// ★2026-12-08 批 (用户实报"总是显示已脱离成功, 却直接死亡"): 旧落点固定车旁 3.4m —— 车毁残骸火源
+//   r=3.3 / 灼烧判据 <r+0.4=3.7m (22dps × 0.4s 一跳), 人一落地就站在自己车的火里; 再叠上同一发炮弹
+//   的 7m 步兵溅射 (中心 150), 实测 1~3s 内必死 (探针 dev/_autoexit-repro-tmp 复现: 3.0s 烧死)。
+//   现在按 AUTO_EXIT_PROBE_R 先远后近、8 向逐点探位, 并避开燃烧格 —— 落点推出残骸灼烧圈 (3.7m) 与
+//   igniteArea 点燃的草地圈 (格心 4.6m + 格灼烧 2.7m)。全挡时先退到"不挑火"的占用探针, 再退旧五向兜底。
+let px=-999, pz=-999;
+for(let pass=0;pass<2&&px===-999;pass++){
+for(let ri=0;ri<AUTO_EXIT_PROBE_R.length&&px===-999;ri++){
+const r=AUTO_EXIT_PROBE_R[ri];
+for(const d of AUTO_EXIT_DIRS){
+const tx=v.pos.x+d[0]*r, tz=v.pos.z+d[1]*r;
+if(occBlocked(tx,tz)) continue;
+if(pass===0&&typeof fireThreat==='function'&&fireThreat(tx,tz,0.8)) continue;   // 落点已在火里 ⇒ 换位 (第二趟放开这条)
+px=tx; pz=tz; break;
+}
+}
+}
+if(px===-999){   // 兜底: 旧五向 (至少不把人留在车体里)
+px=v.pos.x+3.4; pz=v.pos.z;
 for(const off of [[3.4,0],[-3.4,0],[0,4.4],[0,-4.4],[4.4,4.4]]){
 const tx=v.pos.x+off[0], tz=v.pos.z+off[1];
 if(!occBlocked(tx,tz)){ px=tx; pz=tz; break; }
+}
 }
 p.pos.set(px,0,pz);
 p.pos.y=standHeight(px,pz,(v.pos.y||0)+2);
@@ -164,6 +183,9 @@ camera.fov=74;
 camera.updateProjectionMatrix();
 showScorePop('座驾被毁 · 已自动脱离');
 }
+// ★2026-12-08 逃生保护单源 (00-config AUTO_EXIT_GUARD): 弹出瞬间 N 秒内不吃外来伤害、不被点燃 ——
+//   同一次爆炸的溅射与残骸火源都在这个窗口里结算 ("已自动脱离"必须真的活下来); 自伤 (attacker===self) 照算。
+p.bailProtT=nowT+AUTO_EXIT_GUARD;
 if(typeof VM!=='undefined'&&VM&&VM.root) VM.root.visible=true;
 { const hw=document.getElementById('heatWrap'); if(hw) hw.style.display='none'; }
 }

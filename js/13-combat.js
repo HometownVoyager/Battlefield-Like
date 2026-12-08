@@ -258,6 +258,22 @@ dir.multiplyScalar(1/dist);
 const block=raycastWorld(_exOrg.set(p.x,p.y+0.25,p.z),dir,dist);
 return (block&&block.dist<dist-0.5)?0.25:1;
 }
+// ★2026-12-08 爆炸归属/友伤判定单源 (预警与伤害共读): 旧版"谁挨炸"的规则抄在 explodeAt / splashDamage /
+// 08-effects 燃烧弹云 / nades 预警四处, 各写一套 ⇒ 用户报"手雷预警和友伤开关对不上"。
+//   exploTeamAfterFF: splashDamage 族的 team=-1/undefined (AT炸药/巡飞弹/无主) 在友伤开关**关闭**时归一为
+//     投掷者队 (无主爆炸 attacker=null 无队可认, 保持 -1) —— 与旧 splashDamage 首行逐字等价。
+//   exploFriendlyImmune: 唯一的"同队免伤"裁决。noFF=true 是手雷档 (explodeAt, 直读投掷者队: 开=伤双方,
+//     关=同队免); 其余 (航弹叠爆/桶/归一后的 splashDamage) 同队恒免。自身 (v===attacker) 永远不免 (自炸照算)。
+function exploTeamAfterFF(team,attacker){
+if(!EXPLO_FF&&attacker&&attacker.team>-1&&(team===-1||team===undefined)) return attacker.team;
+return team;
+}
+function exploFriendlyImmune(v,attacker,team,noFF){
+if(noFF) return !!attacker&&!EXPLO_FF&&v!==attacker&&attacker.team===v.team;
+const t=exploTeamAfterFF(team,attacker);
+if(t===-1||t===undefined) return false;
+return v.team===t&&v!==attacker;
+}
 function fireBullet(shooter,origin,dir,def,visMuzzle){
 // 出生保护清账 (2026-09-28 阶段三 P1): 开火立即解除落地保护 —— fireBullet 是玩家/Bot/炮位共用的
 // 唯一出膛口, 在这里清 = "无敌帧内不许输出"的单源保证 (载具/固定武器射手同样走这里, 字段不存在则空操作)。
@@ -678,6 +694,85 @@ if(st.spin) st.spin.multiplyScalar(0.6);
 st.pos.set(nx,Math.max(ny,gh+0.05),nz);
 return bounced?'bounced':'none';
 }
+// ═══════ 手雷预警威胁判定 (★2026-12-08 批, 用户令"有威胁的就预警, 和'手雷对友方造成伤害'的设置修改高度适配") ═══════
+// 旧口径 (2026-11-14 批) = "敌方弹 + 弹体距玩家 7m 内", 与伤害链三处劈叉:
+//   ① 7m 是凭空的数: 普通手雷实杀伤半径 10m (explodeAt dmg>2 到 ≈9.85m) ⇒ 8~10m 真能炸死却静默;
+//   ② 在座 (seatShielded) 时手雷/燃烧弹对玩家**零伤** (步兵圈全跳), 照报;
+//   ③ 燃烧弹云对友军**永久**免伤 (08-effects), 友伤开关开着时照报 —— 正是用户说的"和友伤设置对不上"。
+// 新口径 = 与伤害链**同一套判据**:
+//   归属 (exploFriendlyImmune 单源: 手雷档读 sf_explo_ff, AT/航弹的 team=-1 在关档时归一为投掷者队);
+//   在座 (步兵圈免, 只按 NADE_BLAST 的载具圈算); 爆径/伤害 (NADE_BLAST 单源); 遮挡 (explosionCoverMul 同源);
+//   门槛 (NADE_WARN_MIN_DMG=2, 与 explodeAt 的 dmg>2 记账门同值); 爆点 = **预演弹道** (nadeStep 单源) 的
+//   最终引爆点, 而非弹体当前位置 —— "会炸到我"才报, 落在别处不报.
+// 自己扔的不报 (旧口径保留: 出手即长鸣是噪声; 玩家知道自己的雷).
+const NADE_PRED_STEP=1/60, NADE_PRED_MAXSTEP=480;
+const NADE_WARN_MIN_DMG=2;
+const _nwSt={pos:null,vel:null,fuse:0,armOnFuse:false,at:false,bomb:false,mortar:false,team:0,thrower:null,spin:null,lock:null};
+// 弹种单源: 手雷/AT/燃烧弹带 kind, 迫击炮弹/航弹只有 flag (throwNade 之外的建表点)
+function nadeBlastKind(n){ return n.kind||(n.bomb?'bomb':(n.mortar?'mortar':'frag')); }
+// 预演落点 (只算一次, 缓存在弹体上): 与 22-hud 预瞄弧同一支积分器 (nadeStep 纯函数, 无音效/无粒子).
+// 弹体出手后不再受玩家影响 ⇒ 一次预演即终局; 目标中途消失/被载具触发圈提前引爆等动态接触不在预演内 (只影响误差量级).
+function nadeBlastPoint(n){
+if(n._blastP) return n._blastP;
+if(!_nwSt.pos){ _nwSt.pos=V3(); _nwSt.vel=V3(); }
+const st=_nwSt;
+st.pos.copy(n.pos); st.vel.copy(n.vel);
+st.fuse=n.fuse; st.armOnFuse=!!n.armOnFuse;
+st.at=!!n.at; st.bomb=!!n.bomb; st.mortar=!!n.mortar;
+st.team=n.team; st.thrower=n.thrower; st.spin=null; st.lock=n.lock||null;
+let bp={x:n.pos.x,y:n.pos.y,z:n.pos.z,fizzle:false};
+for(let i=0;i<NADE_PRED_MAXSTEP;i++){
+const ev=nadeStep(st,NADE_PRED_STEP);
+if(ev==='blow'||ev==='fizzle'){ bp={x:st.pos.x,y:st.pos.y,z:st.pos.z,fizzle:ev==='fizzle'}; break; }
+}
+n._blastP=bp;
+return bp;
+}
+// 返回 1 = 有威胁 (预警), 0 = 无; 威胁时把**落点到玩家的距离**记在 n.threatD 上 (HUD 报"落点 Xm",
+// 不再报弹体当前位置 —— 弹可在 20m 高空而落点就在脚下, 报"20m"等于没说).
+function nadeThreatToPlayer(n){
+if(!player||!player.alive||player.spectator||!n) return 0;
+if(n.smokeN) return 0;                                   // 烟雾弹零伤害
+const bp=nadeBlastPoint(n);
+if(bp.fizzle) return 0;                                  // 入水哑火 = 不炸
+if(n.thrower===player) return 0;                         // 自己扔的
+const kind=nadeBlastKind(n);
+if(exploFriendlyImmune(player,n.thrower,n.team,kind==='frag')) return 0;   // 归属免伤单源 (与 explodeAt/splashDamage 同判)
+const B=NADE_BLAST[kind];
+if(!B) return 0;
+n.threatD=0;
+// 步兵圈: 在座时整圈免伤 (seatShielded), 不在座才判
+if(!seatShielded(player)){
+const dx=player.pos.x-bp.x, dy=(player.pos.y+0.9)-bp.y, dz=player.pos.z-bp.z;
+const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+let dmg=0;
+if(kind==='frag'){
+if(d<B.r) dmg=(1-d/B.r)*B.inMax;                       // explodeAt 式: 线性到 0
+}else if(kind==='bomb'){
+if(d<B.r) dmg=lerp(B.inMax,10,d/B.r);                   // splashDamage 式: 远圈地板 10
+if(d<NADE_BLAST.frag.r) dmg=Math.max(dmg,(1-d/NADE_BLAST.frag.r)*NADE_BLAST.frag.inMax);   // 航弹叠爆 explodeAt 半边
+}else if(kind==='incin'){
+if(d<B.r+0.5) dmg=B.inMax;                             // 燃烧弹云: 云圈内每 0.5s 11 点 + 着火
+}else{
+if(d<B.r) dmg=lerp(B.inMax,10,d/B.r);
+}
+if(dmg>0) dmg*=explosionCoverMul(bp,player.pos.x,player.pos.y+0.9,player.pos.z,d);
+if(dmg>NADE_WARN_MIN_DMG){ n.threatD=d; return 1; }
+}
+// 在座 / 载具圈: 只认真能打进车体的那一档 (frag 无载具圈 = 0; 非破甲伤害吃 TANK_ARMOR 减免, 与 Tank.takeDmg 同源)
+const ride=player.onVehicle||player.onNaval;
+if(ride&&ride.pos&&B.vehR>0){
+const dx=ride.pos.x-bp.x, dy=(ride.pos.y+1)-bp.y, dz=ride.pos.z-bp.z;
+const d=Math.sqrt(dx*dx+dy*dy+dz*dz);
+if(d<B.vehR){
+let vd=lerp(B.vehMax,20,d/B.vehR);
+if(kind==='mortar') vd*=(typeof TANK_ARMOR!=='undefined'?TANK_ARMOR:0.3);   // 非破甲 (ap=false) 同 Tank.takeDmg 减免
+vd*=explosionCoverMul(bp,ride.pos.x,ride.pos.y+1,ride.pos.z,d);
+if(vd>NADE_WARN_MIN_DMG){ n.threatD=d; return 1; }
+}
+}
+return 0;
+}
 function updateNades(dt,rdt){
 // 逐枚按自己的帧长 (2026-09-27M 时停修复批; 单源 22b specTimeShotDt → thrower.isPlayer):
 // 时停下 AI 的手雷/迫击炮弹/航弹整枚冻住 (fuse-=0 ⇒ 也不会"停着炸"), 玩家自己扔的照落照炸 ——
@@ -700,15 +795,14 @@ if(!(n.at||n.bomb||n.mortar)&&n.bounces++<4) AudioSys.nadeBounce(n.pos.distanceT
 }
 n.m.position.copy(n.pos);
 n.m.rotation.x+=n.spin.x*ndt; n.m.rotation.y+=n.spin.y*ndt; n.m.rotation.z+=n.spin.z*ndt;
-// ★2026-11-14 友伤开关批: 友方手雷告警 (用户令 2.5) —— 开关开启时, 友方 (非自己扔的) 手雷/AT炸药/燃烧弹
-// 在 7m 内也告警 (友雷照旧炸死人); 排除迫击炮弹/航弹 (n.mortar/n.bomb 溅射传真实队号=本就同队免伤, 告警会误报)。
-// 开关关闭 ⇒ 友雷不再伤友军, 告警一并停用; 敌方雷告警不受开关影响。
-if(player.alive&&!n.smokeN&&(n.team!==player.team||(EXPLO_FF&&n.team===player.team&&n.thrower&&n.thrower!==player&&!(n.mortar||n.bomb)))){
-const nd=n.pos.distanceTo(player.pos);
-if(nd<7&&nd<nearNadeMin) nearNadeMin=nd;
+// ★2026-11-14 友伤开关批 → ★2026-12-08 威胁判定批: 手雷预警不再按"敌方 + 7m"粗口径, 只报 nadeThreatToPlayer
+// 为真的弹 (归属/在座/爆径/遮挡/伤害门槛全与伤害链同源, 爆点走预演).
+// HUD 数字 = **落点到玩家的距离** (n.threatD, 威胁判定顺手记下) —— 弹在 20m 高空而落点就在脚下时,
+// 报"20m"等于没说; 报"落点 0.9m"才是玩家要的信息 (2026-12-08 用户令).
+// 远距预筛: 60m 外的弹连预演都不做 (手雷/迫击炮弹射程内足够, 航弹下坠进圈后照常接上).
+if(player.alive&&n.pos.distanceTo(player.pos)<60&&nadeThreatToPlayer(n)&&n.threatD<nearNadeMin) nearNadeMin=n.threatD;
 }
-}
-if(nearNadeMin<7){
+if(nearNadeMin<Infinity){
 nadeWarnT=0.2;
 nadeMinDist=nearNadeMin;
 }
@@ -730,7 +824,7 @@ AudioSys.explosion('mortar',n.pos.distanceTo(camera.position)*0.85,AudioSys.panO
 // ★2026-10-30 迫击炮削弱 (用户裁定⑤"标准档+半径5.25+伤害≤100"): 半径 7.5→5.25m (原为手雷圈的1.36倍,
 //   现与手雷/反坦克炸药 5.5 同级偏小), 步兵 135→100 (中心命中满血不再一击致死, 边缘由衰减进一步收敛);
 //   载具 150 与 ap=false 不动 (对装甲本来刮痧); 结构半径随爆径同比例 7→5 (伤害 210 不动)。
-splashDamage(n.pos,n.thrower,(n.thrower&&n.thrower.spectator)?-1:n.team,5.25,100,150,false,'explo'); // team: 2026-11-09 观战中立批 —— 观战者本尊的手持迫击炮无差别, Bot 迫击炮不动; 不在弹体上盖章, 保住敌雷接近警告与载具触发圈的旧口径
+splashDamage(n.pos,n.thrower,(n.thrower&&n.thrower.spectator)?-1:n.team,NADE_BLAST.mortar.r,NADE_BLAST.mortar.inMax,NADE_BLAST.mortar.vehMax,false,'explo'); // team: 2026-11-09 观战中立批 —— 观战者本尊的手持迫击炮无差别, Bot 迫击炮不动; 不在弹体上盖章, 保住敌雷接近警告与载具触发圈的旧口径; ★2026-12-08 参数读 NADE_BLAST 单源
 damageStructures(n.pos,5,210,n.thrower);   // 4参 = 破坏得分归属 (2026-09-26 破坏得分批)
 if(n.pos.y-heightAt(n.pos.x,n.pos.z)<2.2) crater(n.pos.x,n.pos.z,1.3,true,n.pos.y);   // 弹坑高度门 (与 08-effects explosionFX 逐字同口径): 半空/楼面引爆不隔空在地上盖坑; supY=爆点支撑面跟随
 return;
@@ -740,7 +834,7 @@ spawnP(PT.flash,n.pos.x,n.pos.y+0.4,n.pos.z,0,2,0,2.4,15,0.14,1,0,true);
 for(let i=0;i<7;i++) spawnP(PT.dark,n.pos.x,n.pos.y+0.4,n.pos.z,rand(-2,2),rand(1,4),rand(-2,2),1.0,2.4,rand(0.8,1.4),0.85,0.6);
 AudioSys.explosion('atcharge',n.pos.distanceTo(camera.position),AudioSys.panOf(n.pos)); // 反坦克炸药档 (★2026-11-15c)
 // 爆圈 5→5.5 (2026-09-30 批, 用户裁定"微量增加手雷爆炸范围"; 反装甲全额/伤害表不动)
-splashDamage(n.pos,n.thrower,-1,5.5,95,340,true,'explo'); // 反坦克炸药: 反装甲全额; team=-1 = 2026-11-09 用户裁定"投掷手雷中立" (与地雷/油桶同约定; 仅爆炸伤害中立, 触发引信仍只认敌方)
+splashDamage(n.pos,n.thrower,-1,NADE_BLAST.at.r,NADE_BLAST.at.inMax,NADE_BLAST.at.vehMax,true,'explo'); // 反坦克炸药: 反装甲全额; team=-1 = 2026-11-09 用户裁定"投掷手雷中立" (与地雷/油桶同约定; 仅爆炸伤害中立, 触发引信仍只认敌方); ★2026-12-08 参数读 NADE_BLAST 单源
 damageStructures(n.pos,5,130,n.thrower);
 if(n.pos.y-heightAt(n.pos.x,n.pos.z)<2.2) crater(n.pos.x,n.pos.z,1.1,true,n.pos.y);   // 弹坑高度门 (同 explosionFX 口径): 贴车/贴墙高处引爆不隔空在地上盖坑, 贴地照常
 } else if(n.bomb){
@@ -749,12 +843,12 @@ if(n.pos.y-heightAt(n.pos.x,n.pos.z)<2.2) crater(n.pos.x,n.pos.z,1.1,true,n.pos.
 // 直接命中 = 反装甲全额 ≈1300 (中型坦克击毁级, 轻坦必杀, 重坦残废), 与巡飞弹 (560, ap) 同族但更重。
 explosionFX(n.pos);
 AudioSys.explosion('bomb',n.pos.distanceTo(camera.position)*0.7,AudioSys.panOf(n.pos)); // 航弹档 (★2026-11-15c: 最重爆炸)
-splashDamage(n.pos,n.thrower,n.team,13,210,1350,true);
+splashDamage(n.pos,n.thrower,n.team,NADE_BLAST.bomb.r,NADE_BLAST.bomb.inMax,NADE_BLAST.bomb.vehMax,true);
 damageStructures(n.pos,12,460,n.thrower);
 if(n.pos.y-heightAt(n.pos.x,n.pos.z)<2.2) crater(n.pos.x,n.pos.z,2.4,true,n.pos.y);   // 弹坑高度门 (同 explosionFX 口径): 撞 2.2m+ 盒/墙面引爆不隔空在地上盖坑 (2026-11-14 用户令病根)
-explodeAt(n.pos,n.thrower);
+explodeAt(n.pos,n.thrower,NADE_BLAST.frag.r);
 } else {
-explodeAt(n.pos,n.thrower,undefined,true,'frag');   // noFF (2026-11-09 用户裁定"投掷手雷中立"): 普通手雷爆炸伤双方; 触发引信仍只认敌方, 自炸(s!==attacker)照旧; kind=手雷档 (★2026-11-15c)
+explodeAt(n.pos,n.thrower,NADE_BLAST.frag.r,true,'frag');   // noFF (2026-11-09 用户裁定"投掷手雷中立"): 普通手雷爆炸伤双方; 触发引信仍只认敌方, 自炸(s!==attacker)照旧; kind=手雷档 (★2026-11-15c); ★2026-12-08 爆径读 NADE_BLAST 单源
 }
 }
 // attacker 可为 null = **无主爆炸** (2026-09-25 修): 钢水包等场景破坏物 g.onDead 就是叠了 null 调进来的
@@ -779,7 +873,7 @@ const d=Math.hypot(s.pos.x-p.x,(s.pos.y+0.9)-p.y,s.pos.z-p.z);
 if(d<R){
 // ★2026-11-25 遮挡衰减收进 explosionCoverMul 单源 (步兵/载具/舰艇同口径, 详见该函数注释)
 let dmg=(1-d/R)*135*explosionCoverMul(p,s.pos.x,s.pos.y+0.9,s.pos.z,d);
-if((!noFF||!EXPLO_FF)&&attacker&&s.team===attacker.team&&s!==attacker) dmg*=0.0;   // ★2026-11-14 友伤开关 (sf_explo_ff): 关=普通手雷(noFF=true)也同队归零; 自炸(s===attacker)任何档照旧不免
+if(exploFriendlyImmune(s,attacker,attacker&&attacker.team,noFF)) dmg=0;   // ★2026-12-08: 同队免伤判据收进 exploFriendlyImmune 单源 (旧式 !noFF||!EXPLO_FF + attacker.team 逐字等价: 手雷档由 sf_explo_ff 决定, 自炸任何档照旧不免)
 if(dmg>2){
 s.damage(dmg,attacker,false);
 if(s.isPlayer){ addTrauma(clamp(dmg/60,0.3,1)); }
@@ -866,7 +960,8 @@ function splashDamage(p,attacker,team,radius,dmgMax,dmgVeh,ap,fbCls){
 // ★2026-11-14 友伤开关 (sf_explo_ff, 默认开): 关=有归属的无差别爆炸 (team=-1/undefined 且 attacker 有真实队)
 // 收敛为 attacker 队属口径 ⇒ 同队步兵/坦克/卡车全免伤, 并经下方 navalSplash 透传自动覆盖舰艇溅射。
 // 无主爆炸 (attacker=null: 地雷/油桶/钢水包) 无队可认, 保持无差别 —— 开关管不到 (00-config 口径注记)。
-if(!EXPLO_FF&&attacker&&attacker.team>-1&&(team===-1||team===undefined)) team=attacker.team;
+// ★2026-12-08: 归一与同队免伤收进 exploTeamAfterFF / exploFriendlyImmune 两函数 (预警同读), 判据逐字不变。
+team=exploTeamAfterFF(team,attacker);
 const ff=team===-1||team===undefined;
 const vehFloor=ff?20:10;
 if(typeof markHitCls==='function') markHitCls(fbCls||'explo');
@@ -875,7 +970,7 @@ let _fbAny=false;
 const victims=combatants.slice();
 for(const s of victims){
 if(!s.alive||seatShielded(s)) continue;   // 2026-09-26E 审计 2: 含艇上乘员 (旧版只认 onVehicle)
-if(!ff&&s.team===team&&s!==attacker) continue; // 不误伤队友, 但炸自己会受伤
+if(exploFriendlyImmune(s,attacker,team,false)) continue; // 不误伤队友, 但炸自己会受伤 (判据=exploFriendlyImmune 单源)
 const d=Math.hypot(s.pos.x-p.x,(s.pos.y+0.9)-p.y,s.pos.z-p.z);
 if(d<radius){
 // 掩体遮挡 (2026-09-26 修): 与 explodeAt (场景破坏物/航弹那一支) **同一条式子** —— 从爆点朝胸口打一条

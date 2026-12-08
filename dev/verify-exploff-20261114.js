@@ -58,11 +58,15 @@ section('① 源码防回退 (三伤害口+告警+设置链全接线)');
 {
 const s00=SRC('js/00-config.js'), s13=SRC('js/13-combat.js'), s22=SRC('js/22-hud.js'), shtml=SRC('index.html'), si18n=SRC('js/00b-i18n.js');
 assert('①-1 00-config: EXPLO_FF 单源 (sf_explo_ff, 默认开)',s00.includes("let EXPLO_FF=localStorage.getItem('sf_explo_ff')!=='0';"));
-assert('①-2 13-combat explodeAt: noFF 受开关压制 (关=手雷同队归零)',s13.includes('(!noFF||!EXPLO_FF)&&attacker&&s.team===attacker.team'));
-assert('①-3 13-combat splashDamage: team=-1 归一化到 attacker 队 (级联覆盖坦克炮弹/火箭/AT炸药/航弹/迫击炮观战/舰艇透传)',
- s13.includes('if(!EXPLO_FF&&attacker&&attacker.team>-1&&(team===-1||team===undefined)) team=attacker.team;'));
+assert('①-2 13-combat explodeAt: noFF 受开关压制 (关=手雷同队归零) [★2026-12-08 跟码: 判据收进 exploFriendlyImmune 单源]',
+ s13.includes('if(exploFriendlyImmune(s,attacker,attacker&&attacker.team,noFF)) dmg=0;')
+ &&s13.includes('if(noFF) return !!attacker&&!EXPLO_FF&&v!==attacker&&attacker.team===v.team;'));
+assert('①-3 13-combat splashDamage: team=-1 归一化到 attacker 队 (级联覆盖坦克炮弹/火箭/AT炸药/航弹/迫击炮观战/舰艇透传) [★2026-12-08 跟码: 收进 exploTeamAfterFF 单源]',
+ s13.includes('team=exploTeamAfterFF(team,attacker);')
+ &&s13.includes('if(!EXPLO_FF&&attacker&&attacker.team>-1&&(team===-1||team===undefined)) return attacker.team;'));
 assert('①-4 13-combat loiterDetonate: 直击段 _ltFF 同队门',s13.includes('const _ltFF=t2=>EXPLO_FF||!d.owner||t2.team!==d.owner.team;'));
-assert('①-5 13-combat updateNades: 友方手雷告警 (非自己扔+非迫击炮/航弹)',s13.includes('EXPLO_FF&&n.team===player.team&&n.thrower&&n.thrower!==player&&!(n.mortar||n.bomb)'));
+assert('①-5 13-combat 手雷预警: 友方告警走归属单源 (开关开启 + 真能伤到你的才报) [★2026-12-08 预警批: 旧 EXPLO_FF&&n.team===player.team 粗口径换成 nadeThreatToPlayer]',
+ s13.includes('exploFriendlyImmune(player,n.thrower,n.team,kind===\'frag\')'));
 assert('①-6 设置卡: index.html 按钮+标题 / 22-hud handler+落盘 / i18n 词条',
  shtml.includes('id="exploFfBtn"')&&shtml.includes('手雷对友方造成伤害')
  &&s22.includes("el('exploFfBtn')")&&s22.includes("localStorage.setItem('sf_explo_ff'")

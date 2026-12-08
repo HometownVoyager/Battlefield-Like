@@ -61,9 +61,9 @@ assert('22 updateHUD 签名带 pdt (单实参旧调用退化 dt)',s22.includes('
 assert('22 节流钟吃观察者帧长 (新行在 / 旧 hudSlowT-=dt 绝迹)',
  s22.includes('hudSlowT-=(pdt===undefined?dt:pdt);')&&!s22.includes('hudSlowT-=dt;'));
 const idx=SRC('index.html'), gf=SRC('dev/_game_files.txt');
-assert('版本戳 20261208a: index.html ≥48 处 + __sfStyleVer + _game_files 45 行 + 旧 20261107a 清零 (2026-11-10 海战移除批判据跟码)',
- [...idx.matchAll(/20261208a/g)].length>=48&&idx.includes("window.__sfStyleVer='20261208a';")
- &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261208a')).length===45
+assert('版本戳 20261208b: index.html ≥48 处 + __sfStyleVer + _game_files 45 行 + 旧 20261107a 清零 (2026-11-10 海战移除批判据跟码)',
+ [...idx.matchAll(/20261208b/g)].length>=48&&idx.includes("window.__sfStyleVer='20261208b';")
+ &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261208b')).length===45
  &&!idx.includes('20261107a')&&!gf.includes('20261107a'));
 }
 

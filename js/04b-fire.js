@@ -64,6 +64,9 @@ return !!(s&&s.alive&&!s.spectator);
 if(typeof window!=='undefined') window.creatureIgnitable=creatureIgnitable;
 function igniteCreature(s, attacker, noWx){
   if(!creatureIgnitable(s)||(typeof seatShielded==='function'&&seatShielded(s))) return;
+  // ★2026-12-08 自动脱离逃生保护 (18-game damage 同一条 bailProtT): 保护窗内不许被点燃 ——
+  //   否则伤害虽被免掉, 燃烧态照旧挂上 (3.5s × 3.2/0.4s 的 DPS 在保护一过期立刻补刀)。
+  if(s.bailProtT&&typeof nowT!=='undefined'&&nowT<s.bailProtT) return;
   if(typeof waterYAt==='function'){
     const wy=waterYAt(s.pos.x,s.pos.z);
     if(wy>-1e8&&(s.pos.y||0)<wy+0.3) return; // 涉水灭火/免疫

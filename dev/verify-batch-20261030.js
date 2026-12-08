@@ -211,7 +211,7 @@ section('⑤ 迫击炮削弱 (源码锚)');
 {
 const s13=srcOf('js/13-combat.js');
 assert('13 迫击炮爆圈: 半径 7.5→5.25 / 步兵 135→100 / 载具 150 与 ap=false 不动',
- s13.includes("splashDamage(n.pos,n.thrower,(n.thrower&&n.thrower.spectator)?-1:n.team,5.25,100,150,false,'explo');")
+ s13.includes("splashDamage(n.pos,n.thrower,(n.thrower&&n.thrower.spectator)?-1:n.team,NADE_BLAST.mortar.r,NADE_BLAST.mortar.inMax,NADE_BLAST.mortar.vehMax,false,'explo');")   // ★2026-12-08 预警批跟码: 参数读 NADE_BLAST 单源 (值不变)
  &&!s13.includes('7.5,135,150'));
 assert('13 结构圈随爆径 7→5 (伤害 210 不动)',
  s13.includes('damageStructures(n.pos,5,210,n.thrower);'));

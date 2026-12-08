@@ -243,6 +243,12 @@ if(!this.alive||matchOver||this.spectator) return; // 观战: 完全免伤
 // 出生保护 (2026-09-28 阶段三 P1): 落地 0.5s 内**敌方来源**伤害免掉 (开火即解除, fireBullet 清账);
 // 摔落/溺水/严寒 (attacker=null) 与车毁链不在此列 —— 保护只防"落地被秒", 不该让人从坠机里活着走出来。
 if(this.protUntil&&nowT<this.protUntil&&attacker&&attacker.team!==this.team) return;
+// ★2026-12-08 自动脱离逃生保护 (00-config AUTO_EXIT_GUARD): 车/机被毁瞬间弹出后的 N 秒内, 外来伤害
+//   **一律**免 (不再只认敌方来源) —— 同一次爆炸的溅射、残骸火源的灼烧、被点燃的草地都可能没有队号
+//   (attacker=null) 或来自友方 FF 爆, 而旧 spawn 保护只挡"敌方来源"正是用户实报"显示已脱离却直接死亡"的
+//   那一半 (另一半是落点站在自己车的火里, 见 20-player autoExitWreck)。自伤 (attacker===this) 照算。
+//   与出生保护分立: 出生保护"开火即解除", 本条是玩家裁定要救的车毁逃生, 只值 1s, 不足以被拿来当无敌帧。
+if(this.bailProtT&&nowT<this.bailProtT&&attacker!==this) return;
 // (2026-09-21 A#8 契约E) 伞降保护: 伞降中 (chute 且未落地) 受到的伤害 ×CHUTE_DEF.dmgMul —— 判定函数
 // chuteAirborne/chuteDamageMul 由 bots 写在 13-combat (全体单源)。typeof 守卫: 缺了它就是 ×1.0, 不报错。
 // 位置在"连杀减伤"之前: 两个倍率相乘, 与顺序无关, 但先乘能让下面的日志/后续逻辑都看到同一口径的 amt。
@@ -283,6 +289,7 @@ this.die(attacker,isHead);
 },
 die(attacker,isHead){
 this.alive=false;
+this.bailProtT=0;   // ★2026-12-08: 死亡清逃生保护账 (重生后由 deployPlayer 重新盖章, 不带旧值)
 this.deaths++;
 // 指挥官阵亡 (2026-10-26 指挥官批, D1): 地图关 + 死亡期间无法下令; 各单位维持最后命令继续执行
 if(typeof cmdMapForceClose==='function') cmdMapForceClose();

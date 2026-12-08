@@ -131,9 +131,9 @@ const iCtrl=ih.indexOf('>操作方式<'), iLang=ih.indexOf('>语言 / Language<'
 assert('页签顺序: 操作方式→语言→性能与画面→游戏内容 (用户裁定)',iCtrl>=0&&iLang>iCtrl&&iPerf>iLang&&iGame>iPerf,
  `idx 控=${iCtrl} 语=${iLang} 性=${iPerf} 游=${iGame}`);
 const idx0=SRC('index.html'), gf=SRC('dev/_game_files.txt');
-assert('版本戳 20261208a: index.html ≥48 处 + __sfStyleVer + _game_files 45 行 + 旧 20261109b 清零 (2026-11-10 海战移除批判据跟码)',
- [...idx0.matchAll(/20261208a/g)].length>=48&&idx0.includes("window.__sfStyleVer='20261208a';")
- &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261208a')).length===45
+assert('版本戳 20261208b: index.html ≥48 处 + __sfStyleVer + _game_files 45 行 + 旧 20261109b 清零 (2026-11-10 海战移除批判据跟码)',
+ [...idx0.matchAll(/20261208b/g)].length>=48&&idx0.includes("window.__sfStyleVer='20261208b';")
+ &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261208b')).length===45
  &&!idx0.includes('20261109b')&&!gf.includes('20261109b'));
 }
 
@@ -277,8 +277,8 @@ section('⑥ 自动脱离载具: 开=车毁下车/机毁跳伞; 默认关=照旧
 G("AUTO_EXIT_VEH=true; player.alive=true; player.spectator=false; globalThis.T5=tanks.find(t=>t.alive&&t.team===0); globalThis._pvHp=player.hp;");
 G("player.onVehicle=T5; T5.playerDriven=true; T5.crewBot=null; T5.alive=true; T5.burning=false; T5.die(BURN_ATK);");
 assert('⑥-1 开: 车毁玩家存活脱离 (onVehicle 清 + 人活着)',G('player.alive===true&&player.onVehicle===null')===true);
-assert('⑥-2 开: 落位车旁 (≤7m, occBlocked 探针兜位含斜向)',G('player.pos.distanceTo(T5.pos)<=7')===true,G('player.pos.distanceTo(T5.pos).toFixed(1)')+'m');
-G("player.alive=true; AUTO_EXIT_VEH=false; globalThis.T6=tanks.find(t=>t.alive&&t.team===0&&t!==T5);");
+assert('⑥-2 开: 落位车旁 (≤8m, 探针逐环兜位含斜向; ★2026-12-08 逃生批跟码: 首档 7.4m 推出残骸灼烧圈)',G('player.pos.distanceTo(T5.pos)<=8')===true,G('player.pos.distanceTo(T5.pos).toFixed(1)')+'m');
+G("player.alive=true; player.hp=100; player.bailProtT=0; player.burnTimer=0; AUTO_EXIT_VEH=false; globalThis.T6=tanks.find(t=>t.alive&&t.team===0&&t!==T5);");
 G("player.onVehicle=T6; T6.playerDriven=true; T6.crewBot=null; T6.alive=true; T6.burning=false; T6.die(BURN_ATK);");
 assert('⑥-3 默认关: 照旧车毁人亡 (恢复类, NEG 下仍绿)',G('player.alive')===false);
 G("player.alive=true; AUTO_EXIT_VEH=true; globalThis.P2=planes.find(p=>p.alive);");

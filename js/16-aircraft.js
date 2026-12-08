@@ -1136,6 +1136,10 @@ if(spec){ if(typeof specRideEject==='function') specRideEject(this); }
 // 一律走 damage(999) 死亡链 (用户裁定"过于非人类")。仅火力系机毁 (被击落/烧毁) 保留自动逃生。
 else if(!crash&&AUTO_EXIT_VEH&&player.alive&&typeof autoExitWreck==='function'){ autoExitWreck(this,true); }
 else{ if(bld) player._achPilotBld=true; // 成就普查字段 (2026-11-14 用户令): 驾机撞楼而亡 —— 27-achievements 死亡边沿轮询读, 读后即清
+// ★2026-12-08 逃生批: 机毁人亡链**不吃**逃生保护 —— bailProtT 只盖"刚弹出那 1s 的爆风/残骸火",
+//   不能把碰撞系机毁（crash 档 / 关掉开关）的 damage(999) 也免掉 (verify-aircollide ⑥-5 回归抓出:
+//   前一段火力系跳伞留下的保护窗会让紧接着的撞机死不了).
+player.bailProtT=0;
 player.damage(999,attacker,false); }
 }
 // ★20261121d 批C裁定 (统一4票, 取代 2026-11-14"有人机整体3票"口径) + ★2026-11-28 票账批改版: 驾机票账单源 ——

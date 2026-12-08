@@ -54,12 +54,12 @@ const I18N_EN={
 '主动优化':'ACTIVE OPTIMIZATION',
 '帧率持续偏低时自动清理战场碎屑（碎块/弹壳/烟云/部分粒子）: 关闭＝从不主动清；标准＝帧率跌破约 24 帧触发；激进＝约 34 帧即触发，且额外压缩布娃娃尸体与弹坑贴花。改档即时生效。':'When the frame rate stays low, battlefield clutter (debris chunks, shell casings, smoke clouds, some particles) is cleared automatically: Off = never; Standard = kicks in below ~24 fps; Aggressive = kicks in below ~34 fps and additionally trims ragdoll corpses and crater decals. Applies immediately.',
 '关闭':'OFF','激进':'Aggressive',
-'开启（默认）＝手雷爆炸伤双方、友方手雷近距离告警；关闭后手雷、坦克炮弹、火箭弹、航弹、迫击炮弹、AT 炸药、巡飞弹等有归属的爆炸一律不伤友军步兵与载具（玩家与 Bot 同规），友方手雷告警一并停用。无主爆炸（地雷、油桶）不受此开关影响。':'ON (default) = grenades wound both teams and nearby friendly grenades trigger a warning; when off, owned explosives (grenades, tank shells, rockets, bombs, mortar rounds, AT charges, loiter munitions) never wound friendly infantry or vehicles — player and bots alike — and the friendly-grenade warning is disabled too. Unowned blasts (mines, fuel barrels) are unaffected.',
+'开启（默认）＝手雷爆炸伤双方、友方手雷近距离告警；关闭后手雷、坦克炮弹、火箭弹、航弹、迫击炮弹、AT 炸药、巡飞弹等有归属的爆炸一律不伤友军步兵与载具（玩家与 Bot 同规），友方手雷告警一并停用。预警按真实威胁判定（落点＋伤害＋遮挡，真能伤到你的才报；烟雾弹、在载具里的普通手雷不报）。无主爆炸（地雷、油桶）不受此开关影响。':'ON (default) = grenades wound both teams and nearby friendly grenades trigger a warning; when off, owned explosives (grenades, tank shells, rockets, bombs, mortar rounds, AT charges, loiter munitions) never wound friendly infantry or vehicles — player and bots alike — and the friendly-grenade warning is disabled too. Warnings are threat-based: blast point + damage + cover, only what can really hurt you (smoke and frags landing on a vehicle stay silent). Unowned blasts (mines, fuel barrels) are unaffected.',
 '实验模式':'EXPERIMENTAL',
 // 2026-11-09 四项批: 游戏内容设置两新开关 + 载具起火警告 + 自动脱离弹字
 '游戏中显示详细操作':'SHOW IN-GAME CONTROL TIPS','自动脱离载具':'AUTO-EXIT DESTROYED VEHICLE',
 '关闭后不再显示多键操作明细（如“左键 开火 · C 换炮位”）、顶部模式说明与部署页键位提示；保留“F 进入坦克”这类单键交互入口提示与血量/战报等状态信息。改档即时生效。':'When off, hides multi-key control breakdowns (e.g. "LMB Fire · C Switch Gun · F Exit"), the top mode-explainer line and deploy-screen key tips; single-key interaction prompts like "F Enter Tank" and status info (HP/killfeed) are kept. Applies immediately.',
-'开启后己方载具被击毁的瞬间自动下车脱离（飞机=跳伞），代替与载具一同阵亡；舰艇弃船机制不受影响。默认关。':'When on, you automatically bail out of your vehicle the instant it is destroyed (planes = parachute) instead of dying with it; naval abandon-ship is unaffected. Off by default.',
+'开启后己方载具被击毁的瞬间自动下车脱离（飞机=跳伞），代替与载具一同阵亡；弹出落点避开残骸火场并给 1 秒逃生保护。舰艇弃船机制不受影响。默认关。':'When on, you automatically bail out of your vehicle the instant it is destroyed (planes = parachute) instead of dying with it; the bail-out point avoids the wreck fire and grants 1 second of escape protection. Naval abandon-ship is unaffected. Off by default.',
 // 2026-11-12 批: 动态换弹速度 + 死亡时视角 (killcam) 两设置
 '动态换弹速度':'DYNAMIC RELOAD','死亡时视角':'DEATH CAMERA','自己':'SELF','击杀者':'KILLER','☠ 击杀者视角':'☠ KILLER CAM',
 '开启后实际换弹耗时=预设耗时×(已消耗弹量÷弹匣容量)：越接近满弹匣换得越快，打空=原时长；玩家与 Bot 同规。默认关。':'When on, actual reload time = preset × (rounds spent ÷ magazine size): the fuller the magazine, the faster the reload; empty = preset time. Applies to player and bots alike. Off by default.',
@@ -798,6 +798,7 @@ const I18N_EN={
 '[X] 架枪':'[X] Brace',
 // P2#31 手雷警告三条 (22-hud nadeWarn; index.html 静态初值同键 data-i18n)
 '⚠ 离地过近 ⚠':'⚠ Too low to ground ⚠',
+'⚠ 手雷落点 {0}m ⚠':'⚠ Grenade impact {0}m ⚠',
 '⚠ 手雷 {0}m ⚠':'⚠ Grenade {0}m ⚠',
 '⚠ 手雷 ⚠':'⚠ Grenade ⚠',
 // P2#31 丧尸双队归零行 (22-hud wipeLine; 与 543/671 行既有形近键并存不冲突)

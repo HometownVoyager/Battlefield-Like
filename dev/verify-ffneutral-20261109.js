@@ -432,11 +432,11 @@ console.log('T9 源码防回退锚 (与 NEG 七补丁一一对应)');
 {
 const s13=srcOf('js/13-combat.js'), s20=srcOf('js/20-player.js');
 ok(s13.includes('function explodeAt(p,attacker,R,noFF,kind)'),'T9 锚1 explodeAt noFF 形参在位 (2026-11-15c 音效批跟码: 增第 5 参 kind=爆炸音档)');
-ok(s13.includes("explodeAt(n.pos,n.thrower,undefined,true,'frag');"),'T9 锚2 frag 分支 noFF 实参在位 (2026-11-15c 音效批跟码: 传 kind=frag)');
-ok(s13.includes("splashDamage(n.pos,n.thrower,-1,5.5,95,340,true,'explo');"),'T9 锚3 AT 雷溅射 -1 在位');
+ok(s13.includes("explodeAt(n.pos,n.thrower,NADE_BLAST.frag.r,true,'frag');"),'T9 锚2 frag 分支 noFF 实参在位 (2026-11-15c 音效批跟码: 传 kind=frag; ★2026-12-08 预警批跟码: 爆径读 NADE_BLAST 单源)');
+ok(s13.includes("splashDamage(n.pos,n.thrower,-1,NADE_BLAST.at.r,NADE_BLAST.at.inMax,NADE_BLAST.at.vehMax,true,'explo');"),'T9 锚3 AT 雷溅射 -1 在位 (★2026-12-08 跟码: 参数读 NADE_BLAST)');
 ok(s13.includes('return !!(shooter.spectator&&!shooter.onNaval);'),'T9 锚4 coFfFire spectator 门+座位排除在位 (2026-11-10 跟码: capitalGun 项随大舰子系统下架摘除)');
 ok(s13.includes('team:(shooter.spectator?-1:shooter.team)'),'T9 锚5 fireRocket 盖章门在位');
-ok(s13.includes("(n.thrower&&n.thrower.spectator)?-1:n.team,5.25,100,150,false,'explo');"),'T9 锚6 手持迫击炮门在位');
+ok(s13.includes("(n.thrower&&n.thrower.spectator)?-1:n.team,NADE_BLAST.mortar.r,NADE_BLAST.mortar.inMax,NADE_BLAST.mortar.vehMax,false,'explo');"),'T9 锚6 手持迫击炮门在位 (★2026-12-08 跟码: 参数读 NADE_BLAST)');
 ok(s20.includes('ff:!!(p.ffSpecSniper||p.spectator)});'),'T9 锚7 吸附 ff 门跟走在位 (20-player)');
 }
 

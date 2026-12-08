@@ -643,6 +643,7 @@ p.pos.y=standHeight(p.pos.x,p.pos.z,10);   // (2026-11-10: 甲板吸附/甲板�
 p.vel.set(0,0,0);
 p.hp=100; p.alive=true; p.deployed=true; p.crouch=false; p.prone=false; p.chute=false;
 p.protUntil=nowT+SPAWN_PROT; // 出生保护 (2026-09-28 阶段三 P1; 2026-10-06 升 2s): 落地免伤 (与 Bot spawn() 同一口径), 开火即解除
+p.bailProtT=0; // ★2026-12-08: 逃生保护只属于车毁弹出那一刻, 部署清账 (新命不该带旧窗口)
 p.demolish=null; // 上一局的拆除读条不跨命 (updateDemolish 的 alive 闸之外再加一道部署复位)
 // A#8 契约 §7: 所有 player.chute=false 的写入点必须**同帧**收伞 —— 旧写法只在下一帧的 else 分支里摘,
 // 于是部署那一帧伞还挂在头顶 (typeof 守卫: 只加载部分脚本的沙箱没有 20-player, 不该因此报错)。
