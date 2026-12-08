@@ -3,7 +3,7 @@
 // 2026-08-24 由 09-weapons.js 切分: 原第 6-65 行 (行为代码仍在 09-weapons.js)
 // ── 阶段三 P1 平衡首轮 (2026-09-28, 缺陷登记 P1): 生态位数值进武器表, 玩家/Bot 共用 (fireBullet 单源) ──
 //   fallS/fallE/fallF = 伤害随距离衰减曲线: fallS 米起线性衰减, fallE 米到地板 fallF (缺省 = 旧全局 40/220/0.45);
-//   wSpd = 持枪移速系数 (20-player 步行 / 14-bots 移动同乘, 手枪 1.0 最快, 重武器最慢 0.9, 用户本批裁定);
+//   wSpd = 持枪移速系数 (20-player 步行 / 14-bots 移动同乘, 军刀 1.15 最快 > 手枪 1.0, 重武器最慢 0.9, 用户本批裁定);
 //   headMul = 爆头倍率分档 (2026-09-28k 用户裁定"狙击>步枪>冲锋枪"): 镜狙击 2.5 > 步枪(栓动/半自动) 2.4 >
 //   骑枪 2.1~2.2 > 自动步枪/轻机枪/卡宾 1.9 > 手枪 1.7 > 冲锋枪 1.6; 反坦克枪 1.5~1.6 反器材特例
 //   (身体 90~95 已是一枪级), 火箭筒/迫击炮/巡飞弹 1 (对载具武器, 爆头倍率无意义)。
@@ -86,7 +86,12 @@ radio:{ name:'通讯仪', mode:'工具 · 右键指挥地图', type:'tool', snd:
 //   (gunKindOf/HUD/startMelee/3P 表全认它, 别用武器键名判断)。
 // ★2026-12-06 军刀批 (用户令"奔跑时可以用军刀攻击, 且有伤害加成"): 三式在疾跑中都可起手 (左键闸在 20-player 放行),
 //   疾跑起手伤害 ×sprintMul (单源; 45/35/70 ⇒ 68/53/105 = 疾跑劈满血一刀)。落账: startMelee 起手 / doMeleeHit 结算。
-sabre:{ name:'军刀', mode:'近战 · 左键刺 / 右键斩 / 中键劈 · 疾跑中可出手 伤害×1.5', type:'melee', snd:'pistol', sid:'sabre', dmg:45, headMul:1, rpm:0, mag:0, reserve:0, reload:0, spreadHip:0, spreadAds:0, recoil:0, recSide:0, adsFov:60, kick:0, melee:true, thrustDmg:45, slashDmg:35, chopDmg:70, sprintMul:1.5, thrustT:0.35, slashT:0.5, chopT:0.7, range:2.6, tracer:0, wSpd:1 },
+// ★2026-12-07 军刀优化批 (用户令"持刀移速加成 / 连点卡手修复 / 横扫下劈范围加大"):
+//   ① wSpd 1→1.15: 持刀移速 +15% (20-player 步行 / 14-bots 移动同乘, 单源生效);
+//   ② 分式射程单源: 刺仍用 range 2.6; 横扫 slashRange 3.2 (宽扇 ≈±70°) / 下劈 chopRange 3.0 (窄扇 ≈±35° 取最近),
+//      doMeleeHit 消费 —— 旧劈与刺共用细射线, 准星稍偏就落空 (实机报"老是打不到敌人");
+//   ③ 连点缓冲: 挥砍中/冷却中的点击入 meleeBuf 自动接招 (startMelee 落账 / 20-player 消费), 不再白丢。
+sabre:{ name:'军刀', mode:'近战 · 左键刺 / 右键斩 / 中键劈 · 疾跑中可出手 伤害×1.5 · 持刀移速+15%', type:'melee', snd:'pistol', sid:'sabre', dmg:45, headMul:1, rpm:0, mag:0, reserve:0, reload:0, spreadHip:0, spreadAds:0, recoil:0, recSide:0, adsFov:60, kick:0, melee:true, thrustDmg:45, slashDmg:35, chopDmg:70, sprintMul:1.5, thrustT:0.35, slashT:0.5, chopT:0.7, range:2.6, slashRange:3.2, chopRange:3.0, tracer:0, wSpd:1.15 },
 };
 // 兵种 8→5 (2026-09-28 阶段三 P1 首轮, 用户裁定):
 //   冲锋枪手+突击兵 → **突击兵** (主武器只留冲锋枪, 德军例外=STG44; 燃烧弹/AT雷随突击兵保留);

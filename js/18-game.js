@@ -104,6 +104,9 @@ suppressV:0, meleeCd:0,
 // 军刀三式账 (2026-11-20 近战重做): startMelee (19-input) 起手时写入 —— 3P 姿态机按 meleeKind 分式,
 // meleeT/meleeDur 归一化 (三式时长 0.35/0.5/0.7 各不同, MELEE_ANIM_T 只作缺省兜底)。
 meleeKind:null, meleeDur:0,
+// ★2026-12-07 军刀连点修复: 一格输入缓冲 —— 挥砍中/冷却中的点击不白丢, startMelee (19-input) 落账,
+//   20-player 帧首消费 (冷却走完且 VM 空闲即接招); 后点覆盖前点, 只接一式, 过期/换武器/死亡清账。
+meleeBuf:null, meleeBufT:0,
 bandages:4, maxBandages:4, bandaging:0, bandResupCd:0, grabAction:null,
 // 原位换弹账 (★2026-11-20 火力点坐姿批): 固定火力点 (onMG/onAT/onAA/onMortar/onBattery) 上给随身武器
 // curW 装填的读条账 —— 账挂 player 不挂 VM: 座位上 24-main 停跑 updateViewModel, VM 账没人收;
@@ -325,6 +328,7 @@ const _pInfAct=(attacker&&attacker.zombie)||(typeof isFullInfectionActive==='fun
 	if(this._diedSeated) this.crouch=true;
 	// (2026-09-21 A#2 契约G) 动作计时随死亡清零: 死亡姿态由布娃娃/倒地接手, 不留开火后坐/换弹/投掷的残余
 	this.fireAnimT=0; this.reloadT=0; this.nadeThrowT=0; this.meleeT=0;
+this.meleeBuf=null; this.meleeBufT=0;   // ★2026-12-07: 军刀连点缓冲随死亡清账 (复活后不得补发旧点击)
 	// ★2026-10-12 读条随死亡一次收口 (与上面动作计时同规, quiet: 死亡反馈已经够多, 不再叠一条"已取消"):
 	//   旧版 die() 不清 bandaging/demolish/useCast ⇒ 死亡镜头里绷带卷与缠臂环照挂, 复活后第一帧才自愈。
 	if(this.readBarActive()) this.cancelReadBar(null,true);
@@ -394,31 +398,39 @@ player._src='军刀';   // 击杀来源单源 (killSrcLabel 优先读 _src; 三�
 //   (标准档 45/35/70 ⇒ 68/53/105: 疾跑劈满血一刀)。非疾跑起手 mul=1, 逐位 = 旧值。
 const mul=(player.meleeSprint&&def.sprintMul>0)?def.sprintMul:1;
 let hitAny=false;
-if(kind==='slash'){
-// 横斩: 扇形多目标 —— 候选集与子弹同一口径 (combatants, 含丧尸), 门: XZ 距≤range / |dy|≤1.8 /
-// 水平前向点积≥0.5 (±60° ≈ 120° 扇) / 无遮挡 (仿 splashDamage 的逐人世界射线)。
+if(kind==='slash'||kind==='chop'){
+// ★2026-12-07 军刀范围批 (用户令"横扫/下劈老是打不到敌人"): 两式都改扇形判定 (候选集与子弹同一口径
+//   combatants, 含丧尸), 射程分式单源在 def (slashRange/chopRange, 缺省回落 range):
+//   横扫 = 宽扇多目标: XZ 距≤3.2 (旧 2.6) / 水平前向点积≥0.35 (≈±70°, 旧 ±60°);
+//   下劈 = 窄扇单目标取最近: XZ 距≤3.0 / 点积≥0.82 (≈±35°) —— 旧劈与刺共用细射线 (头球 0.26+身柱 0.38),
+//   准星稍偏或俯仰稍抬就落空; 扇形只看水平朝向与高差, 不吃俯仰, 劈落时身前有人就能命中。
+//   公共门: |dy|≤1.8 / 无遮挡 (仿 splashDamage 的逐人世界射线)。
+const rng=kind==='slash'?(def.slashRange||def.range):(def.chopRange||def.range);
+const cosGate=kind==='slash'?0.35:0.82;
 const fxz=V3(dir.x,0,dir.z); if(fxz.lengthSq()<1e-6) fxz.set(0,0,-1); fxz.normalize();
+let best=null, bestD=Infinity;
 for(const s of combatants){
 if(!s.alive||s===player||s.onVehicle||s.spectator) continue;
 if(!coFfFire(player)&&s.team===player.team) continue;
 const dx=s.pos.x-o.x, dz=s.pos.z-o.z;
 const dxz=Math.hypot(dx,dz);
-if(dxz>def.range||dxz<0.05) continue;
+if(dxz>rng||dxz<0.05) continue;
 if(Math.abs((s.pos.y+0.9)-o.y)>1.8) continue;
-if((dx*fxz.x+dz*fxz.z)/dxz<0.5) continue;
+if((dx*fxz.x+dz*fxz.z)/dxz<cosGate) continue;
 if(dxz>0.6){
 const bd=raycastWorld(o,V3(dx,(s.pos.y+0.9)-o.y,dz).normalize(),dxz);
 if(bd&&bd.dist<dxz-0.5) continue;
 }
-hitAny=true;
-s.damage(Math.round(def.slashDmg*mul),player,false);
+if(kind==='slash'){ hitAny=true; s.damage(Math.round(def.slashDmg*mul),player,false); }
+else if(dxz<bestD){ bestD=dxz; best=s; }
 }
+if(best){ hitAny=true; best.damage(Math.round(def.chopDmg*mul),player,false); }
 } else {
-// 刺 / 劈: 单目标射线 (头球+身柱, raySoldiers 敌我过滤同子弹) —— 劈伤害更重。
+// 刺: 单目标射线 (头球+身柱, raySoldiers 敌我过滤同子弹), 射程仍 def.range (本批未要求改刺)。
 const sr=raySoldiers(o,dir,def.range,player);
 if(sr){
 hitAny=true;
-sr.sol.damage(Math.round((kind==='chop'?def.chopDmg:def.thrustDmg)*mul),player,false);
+sr.sol.damage(Math.round(def.thrustDmg*mul),player,false);
 }
 }
 player.ffSpecSniper=ff;

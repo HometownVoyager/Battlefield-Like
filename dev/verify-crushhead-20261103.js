@@ -291,10 +291,10 @@ assert('③ 国军青天白日徽蓝/白两层出盔面且埋入固定 (旧 0.14
 section('④ 版本戳');
 {
 const idx=SRC('index.html'), gf=SRC('dev/_game_files.txt');
-const stamps=[...idx.matchAll(/20261206a/g)].length;
-assert('版本戳 20261206a: index.html 全量唯一 + __sfStyleVer + _game_files 全行 (2026-11-10 海战移除批判据跟码)',
- stamps>=48&&idx.includes("window.__sfStyleVer='20261206a';")
- &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261206a')).length===45
+const stamps=[...idx.matchAll(/20261208a/g)].length;
+assert('版本戳 20261208a: index.html 全量唯一 + __sfStyleVer + _game_files 全行 (2026-11-10 海战移除批判据跟码)',
+ stamps>=48&&idx.includes("window.__sfStyleVer='20261208a';")
+ &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261208a')).length===45
  &&!idx.includes('20261103b')&&!gf.includes('20261103b'));
 }
 

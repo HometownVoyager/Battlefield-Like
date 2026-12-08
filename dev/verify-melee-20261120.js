@@ -37,6 +37,9 @@
 //      (root→sway→inner→gun) —— 斩=刀尖视空间 x 右(+0.45)→左(−0.55)跨身扫/中段放平/rz 立刃/root ry 腰转/
 //      手刀同步; 劈=dn 段 rz 立刃 + 斜劈轨迹 + 收势逐位回举刀位; 刺=原曲线回归锁; 3P=gunY 扫幅/gunZ 立刃/
 //      gunOffX 握点三路 (20-player 刀件驱动)。
+//   T12 军刀优化批 (★2026-12-07): 持刀移速 wSpd 1.15 / 连点缓冲接招 (真 LMB 事件挥砍中不取消自己的刀 +
+//      缓冲自动接下一式真结算) / 横扫 3.2m 宽扇 ±65° / 下劈 3.0m 窄扇 ±35° 侧偏容错 (刺 2.6 细射线不变)。
+//      NEG-G 摘左键取消门的挥砍态豁免 ⇒ T12 LMB 连点判据定向红。
 //
 // 口径: 照 verify-deathflight-20261103 loader 骨架 (stub three + 忠实 CANNON 桩 + index.html 全脚本链
 //   + 淞沪开局 + startBtn/deployPlayer/protUntil=0); 靶兵摆位/冻结手法照抄 verify-crushhead-20261103
@@ -88,8 +91,8 @@ const NEG=process.argv.includes('--neg');
 const NEG_PATCHES=[
 // NEG-A (index 0): 摘 playerFireTick 里 LMB→startMelee('thrust') 那行 ⇒ LMB 端到端/刺恰-45 定向红
 {file:'js/20-player.js',from:"if(!player.fireHeld) startMelee('thrust');",to:""},
-// NEG-B (index 1): 刺击 damage 调用改字面 110 ⇒ "满血单刺不杀" (45→110 直接击杀) 定向红 (★2026-12-06 锚跟码: 结算行带疾跑 mul; 劈分支保留 = 隔离证明)
-{file:'js/18-game.js',from:"sr.sol.damage(Math.round((kind==='chop'?def.chopDmg:def.thrustDmg)*mul),player,false);",to:"sr.sol.damage(Math.round((kind==='chop'?def.chopDmg:110)*mul),player,false);"},
+// NEG-B (index 1): 刺击 damage 调用改字面 110 ⇒ "满血单刺不杀" (45→110 直接击杀) 定向红 (★2026-12-07 锚跟码: 劈改扇形独立结算, 刺行单源 def.thrustDmg; 斩/劈扇形分支保留 = 隔离证明)
+{file:'js/18-game.js',from:"sr.sol.damage(Math.round(def.thrustDmg*mul),player,false);",to:"sr.sol.damage(Math.round(110*mul),player,false);"},
 // NEG-C (index 2): 摘 19-input 军刀右键分流门的 startMelee('slash') 行 ⇒ RMB 真事件端到端 定向红
 {file:'js/19-input.js',from:"startMelee('slash');",to:"/*NEG-C*/"},
 // NEG-D (index 3): 摘 'nade' 投掷弧收尾的还臂行 (★三轮批修1) ⇒ 持刀投弹收尾藏回 定向红
@@ -100,6 +103,8 @@ to:"if(nt>=1){ VM.state='idle'; g.gun.visible=true; shown.visible=false; vmSndFl
 to:"g.gun.rotation.set(-0.55*st+0.55*rc,0.45*w-1.55*st+1.10*rc,-0.55*st+0.55*rc);"},
 // NEG-F (index 5, ★2026-12-06 军刀批): 起手落账行改成恒 false ⇒ 疾跑出手加伤定向红 (起手标志/结算 68→55)
 {file:'js/19-input.js',from:"p.meleeSprint=!!p.sprinting;",to:"p.meleeSprint=false;"},
+// NEG-G (index 6, ★2026-12-07 军刀优化批): 左键取消门摘挥砍态豁免 ⇒ 挥砍中连点左键又取消自己的刀 (T12 LMB 连点不中断定向红)
+{file:'js/19-input.js',from:"VM.state==='reload'||VM.state==='melee'))",to:"VM.state==='reload'))"},
 ];
 function boot(campIdx,patchIdxs){
 const PATCH_MAP={};
@@ -291,6 +296,23 @@ _lmb(); out.nFlag=player.meleeSprint; _vmSwing(60); out.nHp=B2.hp; combatants.sp
 var B3=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B3);
 player.sprinting=true; _lmb(); player.sprinting=false; _vmSwing(60); out.cHp=B3.hp; combatants.splice(combatants.indexOf(B3),1);
 combatants.length=0; for(var i=0;i<sv.length;i++) combatants.push(sv[i]);
+return out;
+}catch(e){ return {err:String(e&&e.stack||e)}; }
+})()`;
+
+// ── T12 LMB 连点沙箱代码 (★2026-12-07 军刀优化批): 正常模式与 NEG-G 共用 (顶层定义, 同 T11_RUN 纪律)。
+//   真 mousedown(button=0) 打在挥砍中段 ⇒ 旧版撞"左键取消读条"门把自己的刀取消 (无伤+吞点击);
+//   修复后: VM 保持 melee/thrust, 该点击入缓冲 meleeBuf。
+const T12_LMB_RUN=`(function(){
+try{
+var out={};
+player.hp=100; player.alive=true; player.meleeCd=0; player.meleeBuf=null;
+_toSabre(); _vmIdle();
+pointerLocked=true;
+startMelee('thrust');
+dispatchEvent(new MouseEvent('mousedown',{button:0}));
+out.state=VM.state; out.kind=VM.meleeKind; out.buf=player.meleeBuf;
+dispatchEvent(new MouseEvent('mouseup',{button:0}));
 return out;
 }catch(e){ return {err:String(e&&e.stack||e)}; }
 })()`;
@@ -676,6 +698,119 @@ ok(s09.includes('局部 -X = 刃口侧')&&s10.includes('const SABRE_ROLL=1.0;')&
 'T11 ★源码锚: 刃口约定 (建模局部 -X) / 立刃角单源 / 斩式 θ 口径 (画面内扫击段逐位=三轮批定稿曲线)');
 }
 
+// ── T12 (★2026-12-07 军刀优化批): 持刀移速 / 连点缓冲接招 / 横扫下劈范围 ──
+section('T12 军刀优化批 20261207: 持刀移速 wSpd 1.15 / 连点缓冲接招 / 横扫 3.2 宽扇 / 下劈 3.0 窄扇');
+{
+ok(G('WPN_DEFS.sabre.wSpd')===1.15,'T12 ★持刀移速加成: wSpd=1.15 (步行 4.3→4.95 / 疾跑 6.4→7.36, 玩家+Bot 同乘单源)');
+const t12l=G(T12_LMB_RUN);
+if(t12l.err){ ok(false,'T12 LMB 连点异常 '+t12l.err); }
+else{
+ok(t12l.state==='melee'&&t12l.kind==='thrust','T12 ★连点不取消自己的刀: 挥砍中第二下真 LMB, VM 仍 melee/thrust (state='+t12l.state+', kind='+t12l.kind+')');
+ok(t12l.buf==='thrust','T12 ★连点入缓冲: meleeBuf=thrust (get='+t12l.buf+')');
+}
+// 缓冲接招: 挥砍中第二击入缓冲 ⇒ 冷却走完自动接斩, 且两式伤害都真结算 (45+35=80)
+const t12b=G(`(function(){
+try{
+var out={};
+player.hp=100; player.alive=true; player.meleeCd=0; player.meleeBuf=null;
+_toSabre(); _vmIdle();
+var rng=_findRange(); if(!rng) return {err:'无靶场'};
+_place(rng);
+var sv=combatants.slice(); combatants.length=0; combatants.push(player);
+var gy=heightAt(rng.x,rng.z);
+var B=_mkTarget(player.pos.x,player.pos.z-2,1,gy); combatants.push(B);
+startMelee('thrust');
+startMelee('slash');                      // 挥砍中再点 ⇒ 入缓冲不抢态
+out.buf=player.meleeBuf; out.midKind=VM.meleeKind; out.midState=VM.state;
+out.chained=false;
+for(var i=0;i<70;i++){
+updateViewModel(1/60,player); player.meleeCd=Math.max(0,player.meleeCd-1/60); meleeBufTick(1/60);
+if(!out.chained&&VM.state==='melee'&&VM.meleeKind==='slash') out.chained=true;
+}
+out.endState=VM.state; out.bufEnd=player.meleeBuf; out.hp=B.hp;
+combatants.length=0; for(var j=0;j<sv.length;j++) combatants.push(sv[j]);
+return out;
+}catch(e){ return {err:String(e&&e.stack||e)}; }
+})()`);
+if(t12b.err){ ok(false,'T12 缓冲接招异常 '+t12b.err); }
+else{
+ok(t12b.buf==='slash'&&t12b.midKind==='thrust'&&t12b.midState==='melee','T12 ★挥砍中第二击入缓冲不抢态 (buf='+t12b.buf+', VM 仍='+t12b.midKind+')');
+ok(t12b.chained===true,'T12 ★冷却走完自动接招 (meleeBufTick 真消费, 接到了斩)');
+ok(t12b.endState==='idle'&&t12b.bufEnd===null,'T12 接招走完回 idle 且缓冲清账 (state='+t12b.endState+', buf='+t12b.bufEnd+')');
+ok(t12b.hp===20,'T12 ★缓冲接招真结算: 刺45+斩35 (靶血='+t12b.hp+')');
+}
+// 范围: 宽靶场 (0°/±30°/±65°/劈侧偏 24° 六射线 3.4m 净空 + 靶点地形平缓), 逐靶上靶逐靶撤
+const t12r=G(`(function(){
+try{
+var out={};
+function _clearWide(x,z){
+if(!_isLand(x,z)||!_isLand(x,z-3.2)) return false;
+if(Math.abs(heightAt(x,z-3)-heightAt(x,z))>0.5) return false;
+var gh=heightAt(x,z), s65=Math.sin(65*Math.PI/180), c65=Math.cos(65*Math.PI/180);
+if(Math.abs(heightAt(x+s65*2,z-c65*2)-gh)>0.4||Math.abs(heightAt(x-s65*2,z-c65*2)-gh)>0.4) return false;
+if(Math.abs(heightAt(x+0.9,z-2)-gh)>0.4) return false;
+var eye=V3(x,gh+1.62,z);
+var angs=[0,Math.PI/6,-Math.PI/6,65*Math.PI/180,-65*Math.PI/180,Math.atan2(0.9,2)];
+for(var i=0;i<angs.length;i++){ if(raycastWorld(eye,V3(Math.sin(angs[i]),0,-Math.cos(angs[i])),3.4)) return false; }
+return true;
+}
+var cx=player.pos.x, cz=player.pos.z, rng=null;
+for(var r=0;r<30&&!rng;r++){ for(var a=0;a<12&&!rng;a++){
+var x=cx+Math.sin(a*Math.PI/6)*(4+r*2), z=cz+Math.cos(a*Math.PI/6)*(4+r*2);
+if(_clearWide(x,z)) rng={x:x,z:z};
+} }
+if(!rng) return {err:'无宽靶场'};
+_place(rng);
+player.meleeBuf=null;
+var sv=combatants.slice(); combatants.length=0; combatants.push(player);
+var gy=heightAt(rng.x,rng.z), s65=Math.sin(65*Math.PI/180), c65=Math.cos(65*Math.PI/180);
+// ── 横扫: 3.0m 正前 (旧 2.6 打不到) + ±65° 两翼 2m (旧 ±60° 扇外) 同吃 35 ──
+var S1=_mkTarget(player.pos.x,player.pos.z-3.0,1,gy);
+var S2=_mkTarget(player.pos.x+s65*2,player.pos.z-c65*2,1,gy);
+var S3=_mkTarget(player.pos.x-s65*2,player.pos.z-c65*2,1,gy);
+combatants.push(S1); combatants.push(S2); combatants.push(S3);
+player.meleeCd=0; _vmIdle();
+startMelee('slash'); _vmSwing(60);
+out.s1=S1.hp; out.s2=S2.hp; out.s3=S3.hp;
+combatants.splice(combatants.indexOf(S1),1); combatants.splice(combatants.indexOf(S2),1); combatants.splice(combatants.indexOf(S3),1);
+// ── 下劈: 2.9m 正前 (旧 2.6 打不到) ──
+var C1=_mkTarget(player.pos.x,player.pos.z-2.9,1,gy); combatants.push(C1);
+player.meleeCd=0; _vmIdle();
+startMelee('chop'); _vmSwing(70);
+out.c1=C1.hp; combatants.splice(combatants.indexOf(C1),1);
+// ── 下劈: 侧偏 0.9m@2m (旧细射线半径 0.38 必落空, 新窄扇 ±35° 容错) ──
+var C2=_mkTarget(player.pos.x+0.9,player.pos.z-2,1,gy); combatants.push(C2);
+player.meleeCd=0; _vmIdle();
+startMelee('chop'); _vmSwing(70);
+out.c2=C2.hp; combatants.splice(combatants.indexOf(C2),1);
+// ── 下劈: 正后方不吃 + 多候选取最近 (前 2m 吃, 后 2m 不吃) ──
+var C3=_mkTarget(player.pos.x,player.pos.z+2,1,gy);
+var C4=_mkTarget(player.pos.x,player.pos.z-2,1,gy);
+combatants.push(C3); combatants.push(C4);
+player.meleeCd=0; _vmIdle();
+startMelee('chop'); _vmSwing(70);
+out.c3=C3.hp; out.c4=C4.hp;
+combatants.splice(combatants.indexOf(C3),1); combatants.splice(combatants.indexOf(C4),1);
+// ── 刺回归: 射程仍 2.6, 2.9m 目标不吃 (本批未要求改刺) ──
+var T1=_mkTarget(player.pos.x,player.pos.z-2.9,1,gy); combatants.push(T1);
+player.meleeCd=0; _vmIdle();
+startMelee('thrust'); _vmSwing(60);
+out.t1=T1.hp; combatants.splice(combatants.indexOf(T1),1);
+combatants.length=0; for(var j=0;j<sv.length;j++) combatants.push(sv[j]);
+return out;
+}catch(e){ return {err:String(e&&e.stack||e)}; }
+})()`);
+if(t12r.err){ ok(false,'T12 范围异常 '+t12r.err); }
+else{
+ok(t12r.s1===65,'T12 ★横扫 3.0m 命中 (旧射程 2.6 落空; 靶血='+t12r.s1+')');
+ok(t12r.s2===65&&t12r.s3===65,'T12 ★横扫 ±65° 两翼命中 (旧 ±60° 扇外; L='+t12r.s2+', R='+t12r.s3+')');
+ok(t12r.c1===30,'T12 ★下劈 2.9m 命中 (旧射程 2.6 落空; 靶血='+t12r.c1+')');
+ok(t12r.c2===30,'T12 ★下劈侧偏 0.9m 容错 (旧细射线必落空; 靶血='+t12r.c2+')');
+ok(t12r.c3===100&&t12r.c4===30,'T12 ★下劈窄扇单目标取最近: 前 2m 吃/正后方不吃 (后='+t12r.c3+', 前='+t12r.c4+')');
+ok(t12r.t1===100,'T12 刺回归: 射程仍 2.6, 2.9m 不吃 (靶血='+t12r.t1+')');
+}
+}
+
 // ── 源码防回退 (关键单源/数值) ──
 section('源码防回退');
 {
@@ -684,8 +819,9 @@ s20=SRC('js/20-player.js'), s23=SRC('js/23-deploy.js'), s10=SRC('js/10-viewmodel
 s09=SRC('js/09-weapons.js'), s22=SRC('js/22-hud.js'), si18n=SRC('js/00b-i18n.js'),
 s11=SRC('js/11-soldiers.js'), s14=SRC('js/14-bots.js');
 ok(s09a.includes('sabre:{ name:\'军刀\'')&&s09a.includes('thrustDmg:45, slashDmg:35, chopDmg:70')
-&&s09a.includes('thrustT:0.35, slashT:0.5, chopT:0.7, range:2.6')&&s09a.includes('melee:true'),
-'定义: WPN_DEFS.sabre 三式伤害/节奏/射程单源 (45/35/70 · 0.35/0.5/0.7 · 2.6)');
+&&s09a.includes('thrustT:0.35, slashT:0.5, chopT:0.7, range:2.6')&&s09a.includes('melee:true')
+&&s09a.includes('slashRange:3.2, chopRange:3.0')&&s09a.includes('wSpd:1.15'),
+'定义: WPN_DEFS.sabre 三式伤害/节奏/射程单源 (45/35/70 · 0.35/0.5/0.7 · 刺2.6) + ★2026-12-07 分式射程 斩3.2/劈3.0 + 持刀移速 wSpd 1.15');
 ok(s19.includes('function startMelee(kind){')&&s19.includes('p.meleeKind=kind; p.meleeDur=dur;'),
 '起手: startMelee 三式单源 (VM.kind + player.kind/dur 双账)');
 ok(s19.includes('if(player.alive&&player.curW&&player.curW.def&&player.curW.def.melee')&&
@@ -723,11 +859,20 @@ s14.includes('const gunX_t=gunPitch-pp+(_hold?_hold.gunX:0);   // ★三轮批: 
 ok(s22.includes('if(w.def.melee){')&&s22.includes("hudText('magN','—');")&&
 s22.includes('!player.onMG&&!w.def.melee&&w.mag<=Math.floor(w.def.mag/2)'),
 'HUD: 军刀分支 (magN=— / 低弹红门排除 melee, 否则 0<=floor(0/2) 恒红)');
-ok(si18n.includes("'军刀':'Sabre',")&&si18n.includes("'近战 · 左键刺 / 右键斩 / 中键劈 · 疾跑中可出手 伤害×1.5':"),
-'i18n: 军刀名/三式模式串中英配对登记; N 说明行改军刀语义');
+ok(si18n.includes("'军刀':'Sabre',")&&si18n.includes("'近战 · 左键刺 / 右键斩 / 中键劈 · 疾跑中可出手 伤害×1.5 · 持刀移速+15%':"),
+'i18n: 军刀名/三式模式串中英配对登记 (★2026-12-07 跟码: 模式串加持刀移速+15%); N 说明行改军刀语义');
 ok(!s19.includes("VM.state='melee'; VM.stateT=0; VM.stateDur=0.5; player.meleeCd=0.7;"),
 '退役: 旧 KeyN 刺刀瞬刺整段不在 (0.5s 直起手/0.7s 冷却写法已退)');
 ok(!s14.includes('mt.damage(70,this,false);'),'退役: Bot 近战 70 伤害写法已退 (对齐 45)');
+// ★2026-12-07 军刀优化批 防回退锚
+ok(s19.includes("VM.state==='reload'||VM.state==='melee'))")&&s19.includes("if(e.button===0&&player.alive&&player.curW&&player.curW.def&&player.curW.def.melee){ startMelee('thrust'); player.fireHeld=true; }"),
+'连点修复: 左键取消门挥砍态豁免 + 左键近战起手提前到 mousedown (缓冲入口, fireHeld 保持按住单刺)');
+ok(s19.includes('function meleeBufTick(dt){')&&s20.includes("if(typeof meleeBufTick==='function') meleeBufTick(dt);")&&s18.includes('meleeBuf:null, meleeBufT:0,'),
+'连点修复: 缓冲消费单源 meleeBufTick (19-input) + 帧首接线 (20-player) + 字段初始化 (18-game)');
+ok(s18.includes("const cosGate=kind==='slash'?0.35:0.82;")&&s18.includes("const rng=kind==='slash'?(def.slashRange||def.range):(def.chopRange||def.range);"),
+'范围: 斩/劈扇形判定单源 (斩宽扇 0.35 / 劈窄扇 0.82, 分式射程 def 回落 range)');
+ok(s10.includes("if(typeof player!=='undefined'&&player) player.meleeCd=0;"),
+'连点修复: 挥砍被打断 (重伤/抢占) 清冷却可立即再起手 (vmAbortAction melee 分支)');
 }
 
 // combatants 还原 (隔离收尾)
@@ -885,6 +1030,17 @@ ok(r.spFlag===true&&r.spHp===32,'NEG-F [期望红] 疾跑左键刺起手落账 +
 ok(r.cHp===32,'NEG-F [期望红] 途中松 Shift 不回退 (靶血 '+r.cHp+')');
 ok(r.nFlag===false&&r.nHp===55,'NEG-F [期望绿·隔离证明] 非疾跑起手照常 45 (靶血 '+r.nHp+')');
 ok(Math.abs(r.gunRz-G('SABRE_ROLL'))<1e-6&&r.handDev<1e-6,'NEG-F [期望绿·隔离证明] 立刃举刀不受影响');
+}
+}
+
+console.log('\n══ NEG-G: 左键取消门摘挥砍态豁免 ⇒ 挥砍中连点左键又取消自己的刀 定向红 ══');
+{
+const {G}=bootStart(CAMPI,[6],'NEG-G');
+const r=G(T12_LMB_RUN);
+if(r.err){ ok(false,'NEG-G 异常 '+r.err); }
+else{
+ok(r.state==='melee'&&r.kind==='thrust','NEG-G [期望红] 挥砍中第二下 LMB 不取消 (state='+r.state+', kind='+r.kind+')');
+ok(r.buf==='thrust','NEG-G [期望红] 连点入缓冲 (buf='+r.buf+')');
 }
 }
 

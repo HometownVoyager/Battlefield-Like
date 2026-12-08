@@ -457,7 +457,7 @@ ok(s19.includes('if(player.seatReload>0){ player.seatReload=Math.max(0.01,player
 '19: 火力点分支 (同键加速钳 0.01 + 时长单源起步)');
 ok(s19.includes('VM.stateDur=reloadDurOf(w);'),'19: 步行收尾时长行改调单源 (行内公式退场)');
 ok((s19.match(/barStealArmed\('KeyR'\)/g)||[]).length===1,'19: barStealArmed(\'KeyR\') 恰 1 处 (双击确认单源不重复)');
-ok(s19.includes("if(e.button===0&&player.readBarActive()&&!(typeof VM!=='undefined'&&(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'))&&!(player.seatReload>0||((player.onMG||player.onAT||player.onAA||player.onMortar||player.onBattery)&&player.bandaging>0))){"),
+ok(s19.includes("if(e.button===0&&player.readBarActive()&&!(typeof VM!=='undefined'&&(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'||VM.state==='melee'))&&!(player.seatReload>0||((player.onMG||player.onAT||player.onAA||player.onMortar||player.onBattery)&&player.bandaging>0))){"),
 '19: mousedown 左键豁免扩坐姿两支 (原位换弹/五旗包扎 — 座位开炮不取消读条)');
 ok(s19.includes("if(e.code==='KeyF'){ tryInteract(); return; }")&&s19.includes("else if(e.code!=='KeyH'&&e.code!=='KeyR') return;"),
 '19: 岸防炮键门放行 H/R (旧版整段吞键 = 炮位上 H/R 死键, 与五旗裁定矛盾)');

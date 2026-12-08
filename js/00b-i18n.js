@@ -389,7 +389,7 @@ const I18N_EN={
 '进入战场后: 选兵种 → 选出生点 → 按 <b>部署</b> 落地。跟随小队标记进攻, 站进旗圈占领据点, 活下去比什么都重要。':'After deploy: pick a class → pick a spawn → press <b>DEPLOY</b>. Follow your squad marker, stand in flag circles to capture, and staying alive matters most.',
 '基础操作':'BASIC CONTROLS',
 '<b>WASD</b> 移动 · <b>Shift</b> 疾跑(机瞄时为屏息稳枪) · <b>空格</b> 跳跃':'<b>WASD</b> move · <b>Shift</b> sprint (hold breath while aiming) · <b>Space</b> jump',
-'<b>左键</b> 射击 · <b>右键</b> 机瞄/瞄准镜 · <b>R</b> 装填(读条中<b>X</b>取消; 单次受创>25或改做其他动作会打断) · <b>1/2</b> 切换武器 · <b>3</b> 军刀 (左键刺 / 右键斩 / 中键劈; 疾跑中可出手, 伤害×1.5)':'<b>LMB</b> fire · <b>RMB</b> aim/scope · <b>R</b> reload (<b>X</b> cancels the bar; interrupted by a single hit over 25 dmg or by starting another action) · <b>1/2</b> weapon slots · <b>3</b> sabre (LMB thrust / RMB slash / MMB chop; works while sprinting at ×1.5 dmg)',
+'<b>左键</b> 射击 · <b>右键</b> 机瞄/瞄准镜 · <b>R</b> 装填(读条中<b>X</b>取消; 单次受创>25或改做其他动作会打断) · <b>1/2</b> 切换武器 · <b>3</b> 军刀 (左键刺 / 右键斩 / 中键劈; 疾跑中可出手, 伤害×1.5; 持刀移速+15%)':'<b>LMB</b> fire · <b>RMB</b> aim/scope · <b>R</b> reload (<b>X</b> cancels the bar; interrupted by a single hit over 25 dmg or by starting another action) · <b>1/2</b> weapon slots · <b>3</b> sabre (LMB thrust / RMB slash / MMB chop; works while sprinting at ×1.5 dmg; +15% move speed while held)',
 '<b>C</b> 蹲 · <b>Z</b> 卧倒 · <b>X</b> 在掩体上架枪(大幅提升精度; 读条/举雷/换弹中按=取消) · <b>Q/E</b> 左右侧身探头':'<b>C</b> crouch · <b>Z</b> prone · <b>X</b> brace on cover (big accuracy boost; during a cast/raised grenade/reload it cancels instead) · <b>Q/E</b> lean',
 // 第三人称 (2026-09-20 第三人称批): 键位 U 的说明条目 —— 措辞与切换播报 '<b>U</b> 第三人称: 开' 同源 (步行=开关生效的场合)
 '<b>U</b> 第三人称: 开/关 (步行可用; 开镜或上车时自动回到第一人称)':'<b>U</b> third person: ON/OFF (on foot; ADS or vehicles return to first person)',
@@ -641,7 +641,7 @@ const I18N_EN={
 '刺刀':'Bayonet',
 // 军刀 (2026-11-20 近战重做): 击杀来源/HUD 武器名走 t() 单源; 三式模式串与 N 键说明行中英配对
 '军刀':'Sabre',
-'近战 · 左键刺 / 右键斩 / 中键劈 · 疾跑中可出手 伤害×1.5':'Melee · LMB thrust / RMB slash / MMB chop · works while sprinting, dmg ×1.5',
+'近战 · 左键刺 / 右键斩 / 中键劈 · 疾跑中可出手 伤害×1.5 · 持刀移速+15%':'Melee · LMB thrust / RMB slash / MMB chop · sprint attacks deal ×1.5 dmg · +15% move speed while held',
 '乘员×1':'crew ×1',   // ★2026-11-28 票账批: 车组只算驾驶员 1 人, 取代旧 '乘员×3' 词条
 '地面目标':'ground target',
 '运输车突围! 已突围 {0} 辆':'Convoy breakaway! {0} truck(s) through',

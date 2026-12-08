@@ -415,6 +415,9 @@ if(VM.arms) VM.arms.L.visible=!(WPN_DEFS[VM.key]&&WPN_DEFS[VM.key].melee);
 //   三式曲线直写), 唯一自然归零点在 10-viewmodel 状态机挥砍收尾 (:527 同款); 抢断收尾绕过它时刀件
 //   会停在挥砍中段的任意位姿上 (打断瞬间的残姿冻结)。与 :527 收尾同口径补两行归零。
 if(VM.gunParts&&VM.gunParts.gun){ VM.gunParts.gun.position.set(0,0,0); VM.gunParts.gun.rotation.set(0,0,0); }
+// ★2026-12-07 军刀连点修复: 挥砍被打断 (单次重伤>25 / 被其他行动抢占) 即清冷却 —— 旧版动画被收掉但
+//   meleeCd 仍按原时长干等, 打断后连点全部落空 ("卡手"的第二来源); 现在打断后可立即重新起手。
+if(typeof player!=='undefined'&&player) player.meleeCd=0;
 steal=true;
 }
 else if(st==='build'){ if(VM.hammerM) VM.hammerM.visible=false; steal=true; }   // ★2026-11-21 P1-4: 建造锤击收进抢断网 (锤件收起; 枪显隐/还臂/回 idle 走下面 steal 统一块, pendingBuild 账目层由 cancelReadBar→cancelBuild 收)

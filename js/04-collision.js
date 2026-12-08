@@ -419,10 +419,22 @@ return _hcS.hit!==Infinity;
 //   前瞻 (跳跃净空档), 天花板底面落在 [头顶-探入, 头顶+1.2] 里都算数。
 // 零分配: 复用 _hcClearS 槽 (与 headCeilClamp/headGrazeBlocked 不重入 —— 各自即时消费完)。
 const HC_LOOK=1.2;
-const _hcClearS={pos:null,r:0.42,head:0,lo:0,hi:0,min:Infinity};
+// ★2026-12-08 楼梯"下滑"修(下半): 探测半径 0.42→0.40 —— 0.42 恰是人体半径, 与 collideMove 推挤后的
+//   稳态同值: 被横推顶在墙/台阶侧面的人, 最近盒面**永远正好 0.42**, 于是"贴在旁边的盒"被当成"头顶的
+//   天花板", 而楼梯侧面的上一级台阶/登顶台正是这个距离 ⇒ 连趴(0.6)都判放不下 ⇒ 不抬脚。
+//   0.02 是"擦碰"余量: 最近面 ≥0.40 说明只是贴着边, 身体中心带并不在盒下; 真压在头顶的楼板/梁 d≈0 照旧计入。
+const _hcClearS={pos:null,r:0.40,head:0,lo:0,hi:0,min:Infinity};
 function _hcClearBoxCb(b){
 const s=_hcClearS;
 if(b.dead) return;
+// ★2026-12-08 楼梯"下滑 / 上楼梯必须跳"修 (用户实报"总是在楼梯上和某些地方下滑"+"上楼梯需要用跳跃"):
+//   病根: 楼梯自己的**踏步不是天花板**。本回调只认"底面落进 [脚+0.25, 头顶+LOOK] 且横向 0.42 内",
+//   而踏步进深普遍 0.30~0.45m 比人体半径 0.42 还窄 ⇒ 站在第 k 级时, 第 k+2 级的底面 (= 第 k+1 级顶面,
+//   高出脚面约 0.8m) 正好落在身体圆柱内 ⇒ 被判成"低天花板", 四级判定里连趴(0.6)都放不下 ⇒ lvl3 不抬脚。
+//   本批同时改 standHeightSafe: lvl3 不再退回"本帧已吃重力"的 oldY(那条才是下沉 0.22m/s 的元凶)。
+//   判据: 踏步盒的底面在**头顶以下**时它根本挡不到头(它在腿边/脚下) —— 一律不算天花板;
+//   底面高于头顶的(折跑楼梯上跑 / 阁楼楼板 / 塔内二层踏步)照旧计入, 顶头保护零损失。
+if(b.stair&&b.minY<=s.head) return;
 if(b.minY<=s.lo||b.minY>s.hi) return;
 const cx=clamp(s.pos.x,b.minX,b.maxX), cz=clamp(s.pos.z,b.minZ,b.maxZ);
 const dx=s.pos.x-cx, dz=s.pos.z-cz;
@@ -468,7 +480,17 @@ const _probe=(yy)=>{
 const nLvl=_probe(newY);
 const oLvl=newY!==oldY?_probe(oldY):nLvl;
 const lvl=Math.max(nLvl,oLvl);
-if(lvl===3){ _hcsOut.y=oldY; }             // 新脚位连趴都放不下 → 不抬脚 (留在 oldY)
+if(lvl===3){
+// ★2026-12-08 楼梯"下滑"修 (与 _hcClearBoxCb 的 stair 豁免同一批): "不抬脚" ≠ 把脚按在**本帧已经吃过
+//   重力**的 oldY 上。旧写 `_hcsOut.y=oldY`, 回到调用方接地块 —— p.pos.y(=oldY) <= gh(=oldY) 恒真 ⇒
+//   每帧只把重力位移打进脚位、再原地钉住, 支撑面永远追不回来: 60fps 下 13·dt²≈0.0036m/帧 ≈ 0.22m/s
+//   匀速**下沉**(用户实报的"在楼梯上和某些地方下滑"), 沉够 0.56 后 collideMove 跨步豁免失效、横推把人
+//   挡在踏步侧面 ⇒ 只能靠跳跃越过抬脚判据(实报"上楼梯需要用跳跃, 把体力耗空")。
+//   现在的口径: ①本帧压根不是抬脚 (newY 低于老脚位 = 走低/下坡/腾空下落) ⇒ 直接站到 newY, 拒抬毫无意义;
+//   ②确实是"想抬但抬不上去" ⇒ 留在**当前所站的真实支撑面** standHeight(x,z,oldY-0.5) (curY 收紧到
+//   oldY+0.05: 只认脚面及以下的支撑, 绝不会把上方那一级再抬回来, 也不偷抬)。
+_hcsOut.y=(newY<oldY-0.01)?newY:standHeight(x,z,oldY-0.5);
+}
 else if(lvl===2){ _hcsOut.prone=true; }
 else if(lvl===1){ _hcsOut.crouch=true; }
 return _hcsOut;

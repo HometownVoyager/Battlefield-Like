@@ -78,8 +78,8 @@ const NEG_PATCHES=[
 ['js/19-input.js','if(b) dbgSpecPossess(b);','if(false) dbgSpecPossess(b);'],
 // N8 dbgSpecPossess 第二道门拆: T8 红
 ['js/20-player.js','if(player.onVehicle||player.onNaval||player.loiter){','if(false){'],
-// N9 换弹左键豁免拆: T11 锚红
-['js/19-input.js',"(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'))","(VM.state==='nade'&&player.nadeHeld))"],
+// N9 换弹左键豁免拆: T11 锚红 (★2026-12-07 军刀连点批跟码: 门行新增 melee 豁免, 本补丁只拆 reload 支, melee 支保留)
+['js/19-input.js',"(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'||VM.state==='melee'))","(VM.state==='nade'&&player.nadeHeld||VM.state==='melee'))"],
 // N10 出生离边门拆 (语义+钳回): T10 红
 ['js/17-emplacements.js','return Math.abs(x)<=l&&Math.abs(z)<=l;','return true;'],
 ['js/17-emplacements.js','return [clamp(x,-l,l),clamp(z,-l,l)];','return [x,z];'],
@@ -582,7 +582,7 @@ ok(s16.includes('if(_wkmv>0.01){')&&s16.includes('_plSwHit.t=_wkmv+(w.size||3)*1
 ok(s16.includes('this.pos.set(_plSwHit.x-_plSwD.x*0.5,_plSwHit.y-_plSwD.y*0.5,_plSwHit.z-_plSwD.z*0.5);'),'T11 锚11 16-aircraft 撞楼死亡位拉回在位');
 ok(s16.includes('size:this.def.size, ageT:0')&&s16.includes("if(w.state==='fall'&&w.pos.y<=gh+0.6){"),'T12 锚12 残骸 size/ageT 账+地面档 state 门在位');
 ok(s19.includes("if(e.code==='KeyQ'&&typeof dbgSpecPossess==='function')")&&s19.includes('if(b) dbgSpecPossess(b);'),'T11 锚13 19-input Q 附身接线在位 (拒绝门收拢 20-player 单点=锚15; 19-input 块无三态门保 timestopfix T8 契约)');
-ok(s19.includes("(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'))"),'T11 锚14 19-input 换弹左键豁免在位');
+ok(s19.includes("(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'||VM.state==='melee'))"),'T11 锚14 19-input 换弹左键豁免在位 (★2026-12-07 跟码: 挥砍态豁免同门)');
 ok(s20.includes('if(player.onVehicle||player.onNaval||player.loiter){'),'T11 锚15 20-player dbgSpecPossess 第二道门在位');
 ok(s20.includes('team:(p.spectator?-1:p.team)'),'T11 锚16 20-player 手持迫击炮中立盖章在位');
 ok(s09.includes('const NADE_WORLD_SCALE=2.5;'),'T11 锚17 09-weapons 出手件放大 2.5 在位');

@@ -156,7 +156,7 @@ assert('19 换枪双击门用 SW+槽位 (Digit1↔槽0 一一对应, 连按同�
  s19.includes("if(!player.barStealArmed('SW'+i)) return;"));
 assert('19 X 取消 / 左键取消(举雷除外) / 系统自动换弹不抢 三条旧口径原样',
  s19.includes("if(player.readBarActive()){ player.cancelReadBar('已取消'); return; }")
- &&s19.includes("if(e.button===0&&player.readBarActive()&&!(typeof VM!=='undefined'&&(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'))&&!(player.seatReload>0||((player.onMG||player.onAT||player.onAA||player.onMortar||player.onBattery)&&player.bandaging>0))){") /* ★2026-11-20 火力点坐姿批跟码: 左键豁免加坐姿两支 (原位换弹/五旗包扎), 举雷/换弹豁免保留 */
+ &&s19.includes("if(e.button===0&&player.readBarActive()&&!(typeof VM!=='undefined'&&(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'||VM.state==='melee'))&&!(player.seatReload>0||((player.onMG||player.onAT||player.onAA||player.onMortar||player.onBattery)&&player.bandaging>0))){") /* ★2026-11-20 火力点坐姿批跟码: 左键豁免加坐姿两支 (原位换弹/五旗包扎), 举雷/换弹豁免保留; ★2026-12-07 军刀连点批跟码: 挥砍态 (melee) 豁免 */
  &&s19.includes('if(!viaKey) return;'));
 const s20=srcOf('js/20-player.js');
 assert('20 F 交互栈双击门 7 处 (2026-11-10 跟码: 原钉 14 处 —— 大舰甲板层跳海/上炮塔/补弹/登机×2/并靠登舰/甲板炮等 7 处随大舰子系统下架摘除)',

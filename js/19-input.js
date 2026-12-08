@@ -549,7 +549,10 @@ if(player.specViewHost) return;
 // ★2026-11-20 火力点坐姿批: 负条件再加两支豁免 —— 座位上开炮不取消读条 (2026-11-13 换弹豁免先例的延伸):
 //   ① 原位换弹中 (seatReload>0); ② 火力点五旗上包扎中 (bandaging>0)。该分支 return 不置 mouseDown,
 //   点击照常落给座位开火 tick (updatePlayerMG/AT/AA/Mortar/Battery 消费 mouseDown)。
-if(e.button===0&&player.readBarActive()&&!(typeof VM!=='undefined'&&(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'))&&!(player.seatReload>0||((player.onMG||player.onAT||player.onAA||player.onMortar||player.onBattery)&&player.bandaging>0))){
+// ★2026-12-07 军刀连点修复: 挥砍态 (VM 'melee') 豁免"左键取消读条" —— 军刀连点时第二下左键曾撞上这道门,
+//   把自己挥到一半的刀当读条取消掉 (命中点在中段, 取消即无伤), 且该点击被吞不置 mouseDown ⇒ 越连点越打不出刀。
+//   挥砍中的左键照旧落下置 mouseDown, 由下方近战分流进缓冲接招。
+if(e.button===0&&player.readBarActive()&&!(typeof VM!=='undefined'&&(VM.state==='nade'&&player.nadeHeld||VM.state==='reload'||VM.state==='melee'))&&!(player.seatReload>0||((player.onMG||player.onAT||player.onAA||player.onMortar||player.onBattery)&&player.bandaging>0))){
 // ★2026-10-12 用户提议②: 读条中左键 = 取消读条。**这次点击必须被吞掉** —— 取消之后 VM.state 立刻回到
 //   'idle', 若照旧置 mouseDown=true, 下一帧的 playerFireTick 就会顺势把这一枪打出去 (取消读条不该走火)。
 // ★2026-10-25 举雷并入读条后的**唯一例外**: 举雷待发是"按住瞄准"的持续态, 左键在枪上本来无语义
@@ -562,6 +565,10 @@ player.cancelReadBar('已取消');
 return;
 }
 if(e.button===0) mouseDown=true;
+// ★2026-12-07 军刀连点修复: 左键刺起手提前到 mousedown (与右键斩/中键劈同构, 单源 startMelee) ——
+//   挥砍中/冷却中的点击进一格缓冲而不是白丢 (旧路只靠 playerFireTick 轮询, VM 非 idle 期间的点击全丢)。
+//   fireHeld 置位保住"按住只出单刺"语义; playerFireTick 的 melee 分支保留给手柄/触屏等虚拟 mouseDown 入口。
+if(e.button===0&&player.alive&&player.curW&&player.curW.def&&player.curW.def.melee){ startMelee('thrust'); player.fireHeld=true; }
 if(e.button===1){ // 鼠标中键 (7b-丙): 飞机锁定切换, 与 E 同一单源 planeLockToggle; preventDefault 压掉浏览器中键自动滚屏
 e.preventDefault();
 if(player.alive&&player.onVehicle&&player.onVehicle.kind==='plane'&&typeof planeLockToggle==='function') planeLockToggle();
@@ -766,6 +773,7 @@ player.curSlot=i;
 player.curW=player.slots[i];
 if(i!==2) player._lastGunSlot=i;   // ★2026-11-20 近战重做: 记住最后枪槽 (N 切回军刀槽的落点; 军刀槽自身不入账)
 vmEquip(player.curW.key,player.team);
+player.meleeBuf=null;   // ★2026-12-07 军刀连点修复: 换枪清缓冲格 (残留旧招不得在切回军刀后补发)
 }
 // ★2026-11-20 近战重做: 军刀三式起手单源 (thrust/slash/chop)。三个输入点 (左键=20-player playerFireTick
 //   分流 / 右键·中键=本文件 mousedown) 全部汇到这里, 门只写一遍。通过 ⇒ VM 'melee' 态
@@ -773,18 +781,34 @@ vmEquip(player.curW.key,player.team);
 //   (挥完即可接下一式, 无额外硬直); 3P 姿态机读 player.meleeKind/meleeDur 分式归一。
 function startMelee(kind){
 const p=player;
-if(!p.alive||p.meleeCd>0||p.readBarActive()) return;
+if(!p.alive) return;
 if(p.loiter||p.swim||p.flying||p.onVehicle||p.onNaval||p.onMG||p.onAT||p.onAA||p.onMortar||p.onBattery) return;
 const w=p.curW;
 if(!w||!w.def||!w.def.melee) return;
-if(VM.state!=='idle') return;
 const dur=w.def[kind+'T'];
 if(!(dur>0)) return;
+// ★2026-12-07 军刀连点修复: 身体被"本式挥砍"占用 (VM melee / 冷却未走完) 时不再白丢输入 ——
+//   记入一格缓冲 meleeBuf (后点覆盖前点, 只接一式), 冷却走完自动接招 (20-player 帧首消费);
+//   缓冲窗 = 剩余冷却 + 0.15s 宽限 (上限 0.8s), 过期点击不补发。其他读条 (包扎/建造/举雷…) 照旧拒绝, 不缓冲。
+if(p.meleeCd>0||VM.state!=='idle'||p.readBarActive()){
+if(VM.state==='melee'||p.meleeCd>0){ p.meleeBuf=kind; p.meleeBufT=Math.min(0.8,Math.max(p.meleeCd,0)+0.15); }
+return;
+}
 VM.state='melee'; VM.meleeKind=kind; VM.stateT=0; VM.stateDur=dur;
 p.meleeCd=dur; p.meleeKind=kind; p.meleeDur=dur;   // meleeKind/meleeDur: 3P 姿态机分式 + 归一化用
+p.meleeBuf=null;   // 起手成功清缓冲格 (消费点已先清, 这里兜底防残留旧招)
 // ★2026-12-06 军刀批 (用户令"奔跑时可以用军刀攻击, 且有伤害加成"): 疾跑加伤**起手落账** —— 起手这一刻在疾跑
 //   就记为疾跑出手 (三式通吃; 途中松 Shift 不回退), doMeleeHit 按 def.sprintMul 结算。单源在 09a-defs sabre。
 p.meleeSprint=!!p.sprinting;
 vmSndFlags={};   // 重置单发账: vmPlayOnce('meleeHit') 每一式都要能再发
 AudioSys.metalSlide(0.12,0.05,1500,500);   // 挥刀风声 (现有音效函数; 命中声在 doMeleeHit 按式分级)
+}
+// ★2026-12-07 军刀连点缓冲消费单源 (20-player 帧首调用): 冷却走完且 VM 空闲即接招;
+//   过期/换非近战武器清账。startMelee 内部仍有全部门 (姿态/读条), 起不了手就丢弃这一式。
+function meleeBufTick(dt){
+const p=player;
+if(!p.meleeBuf) return;
+p.meleeBufT-=dt;
+if(p.meleeBufT<=0||!(p.curW&&p.curW.def&&p.curW.def.melee)){ p.meleeBuf=null; return; }
+if(p.meleeCd<=0&&VM.state==='idle'){ const mk=p.meleeBuf; p.meleeBuf=null; startMelee(mk); }
 }

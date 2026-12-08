@@ -154,7 +154,7 @@ G(POPS_SRC); G(OPEN_SRC); G('if(typeof SpecLayer!=="undefined") SpecLayer.on=fal
 G('for(const s of soldiers){ if(!s.isPlayer){ s.pos.x+=400; s.pos.z+=400; s.pos.y=heightAt(s.pos.x,s.pos.z); if(s.path) s.path.length=0; } }');
 G('__planesFrozen=[]; for(const pl of planes){ if(pl&&pl.alive){ pl.alive=false; pl.respawnT=1e9; __planesFrozen.push(pl); } }');
 G('player.protUntil=1e9;');
-ok(html.includes("__sfStyleVer='20261206a'")&&(html.match(/\?v=20261206a/g)||[]).length>=1,'前置: 版本戳 20261206a 在位 (index.html ?v= ×'+(html.match(/\?v=20261206a/g)||[]).length+' + __sfStyleVer)');
+ok(html.includes("__sfStyleVer='20261208a'")&&(html.match(/\?v=20261208a/g)||[]).length>=1,'前置: 版本戳 20261208a 在位 (index.html ?v= ×'+(html.match(/\?v=20261208a/g)||[]).length+' + __sfStyleVer)');
 
 // ══ T0 源码锚 ══
 console.log('T0 源码锚');

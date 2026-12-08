@@ -910,6 +910,8 @@ const p=player;
 // 脱离=19-input 的 E (dbgSpecDetach 还原观察位)。视模式附身走上面的 !alive 早退, 不经过这里。
 if(p.specViewHost) return;
 p.meleeCd-=dt; p.resupplyCd-=dt;
+// ★2026-12-07 军刀连点缓冲消费 (单源 19-input meleeBufTick): 冷却走完且 VM 空闲即接招, 过期/换武器清账。
+if(typeof meleeBufTick==='function') meleeBufTick(dt);
 if(!keys.Space) p._ltSpace=false;   // 2026-11-07 实机反馈批: 吞边沿旗清零上提到帧首 (原在 TV 制导分支内, 操控结束后没人清 ⇒ 残真卡死) —— 操控退场瞬间仍按着空格时, 本体的跳跃/悬停升/气动加速都要求**松开重按**, 不吃残键 (与 _ltRClick "松开才重触发"同构)
 if(p.streakBuff&&nowT>=p.streakBuff.until) p.streakBuff=null; // 连杀增益到期 (2026-09-11)
 p.bandResupCd=Math.max(0,(p.bandResupCd||0)-dt);
@@ -1194,7 +1196,8 @@ else stamRegenTick(p,dt,nowT); // 回体单源 (1s 冷却窗 + 0.16/s), 与座�
 if(p.holdBreath&&p.stamina<=0.02) p.holdBreath=false;
 let speed=p.prone?1.15:p.crouch?2.2:(p.sprinting?6.4:4.3);
 // 持枪移速系数 (2026-09-28 阶段三 P1, 用户裁定"不同武器移速不同, 手枪最快"): 武器表 wSpd 单源
-// (09a-defs: 手枪 1.0 > 冲锋枪 0.97 > 卡宾/栓动 0.95~0.96 > STG44/自动 0.94 > 狙击 0.93 > 火箭筒/反坦克枪 0.9)。
+// (09a-defs: 军刀 1.15 > 手枪 1.0 > 冲锋枪 0.97 > 卡宾/栓动 0.95~0.96 > STG44/自动 0.94 > 狙击 0.93 > 火箭筒/反坦克枪 0.9;
+//  军刀 +15% 为 2026-12-07 用户令"持有军刀移速加成")。
 // 游泳/涉水等水态系数在下面叠加; 载具/座位态不走这段地面移速。Bot 同款乘区见 14-bots vel 应用点。
 speed*=(p.curW&&p.curW.def&&p.curW.def.wSpd)||1;
 if(swimming) speed=((p.diveD||0)>0.2?SWIM_SPD*0.85:SWIM_SPD); // 游泳/潜泳 (潜行更慢; 2026-11-10: seaExhausted 乘区随纯海战图下架摘除)
