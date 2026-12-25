@@ -5,8 +5,26 @@
 'use strict';
 // ===== 迫击炮架设 + 工程兵工事 =====
 const MORTARS=[];
+// ★2026-12-26 性能批: Bot 迫击炮每队上限 —— 旧表只增不减: Bot 每条命可架一门 (14-bots 防守分支), 没有任何摧毁路径,
+// 只有玩家本人能回收自己的那一门 ⇒ 一局下来几十门 × ~9 件全投影 = 后期凭空多出数百 draw call, 且掩体点表同步膨胀。
+// 满额时先退役本队**最旧的、无人在炮位上** (user==null, 含前摇占位) 的 Bot 炮再架新的 (新炮留在当前前线);
+// 玩家自己的一门不计入上限、也不会被退役; 全在用时照常超额架设。
+const MORTAR_TEAM_CAP=6;
+function _retireMortar(m){
+m.alive=false;
+world.remove(m.grp);
+const i=MORTARS.indexOf(m); if(i>=0) MORTARS.splice(i,1);
+if(m.cp){ const j=coverPoints.indexOf(m.cp); if(j>=0) coverPoints.splice(j,1); }
+}
 function deployMortar(owner,x,z,yaw){
 if(!owner.alive||owner.mortarPlaced||owner.onMortar||owner.mortUse||owner.onVehicle||owner.onMG||owner.onAT||owner.onAA) return false;
+if(!owner.isPlayer){
+let cnt=0;
+for(let i=0;i<MORTARS.length;i++){ const m=MORTARS[i]; if(m.alive&&!m.owner.isPlayer&&m.owner.team===owner.team) cnt++; }
+if(cnt>=MORTAR_TEAM_CAP){
+for(let i=0;i<MORTARS.length;i++){ const m=MORTARS[i]; if(m.alive&&!m.user&&!m.owner.isPlayer&&m.owner.team===owner.team){ _retireMortar(m); break; } }
+}
+}
 // 落点校验 (2026-09-26 补): 旧版**不查落点** —— 玩家贴墙按 B / Bot 在掩体后就地架设, 都会把炮架进碰撞体
 // 内部 (炮身埋进墙里、上炮位站不进去, 而且 coverPoints 里凭空多一个用不了的掩体点)。口径与 engBuild 的
 // 建造门完全一致 (occBlocked + 战场边界), 提示文案同规; 失败返回 false, 调用方 (19-input/14-bots) 已按布尔处理。
@@ -387,7 +405,7 @@ markNavDirty();
 // 铁丝网减速/伤害区域: 每帧检测 combatants (WIRES 专门存储)
 // !alive 跳过 (2026-09-26): 被坦克碾平的铁丝网条目仍留在 wires 表里 (供 23b 重开复位),
 // 但必须彻底失效 —— 否则"碾平了却还在减速/扎人"。
-function isWire(x,z){for(const w of wires){if(!w.alive) continue;if(Math.hypot(w.x-x,w.z-z)<w.r) return w;}return null;} // wires 声明移至 05b-props (2026-09-05: 布局构建期 barbedWire 需在其前可用)
+function isWire(x,z){for(const w of wires){if(!w.alive) continue;const dx=w.x-x,dz=w.z-z;if(dx*dx+dz*dz<w.r*w.r) return w;}return null;} // ★2026-12-26 性能批: hypot→平方距离 (每帧 士兵×铁丝网 次) // wires 声明移至 05b-props (2026-09-05: 布局构建期 barbedWire 需在其前可用)
 function updateWires(dt){
 if(!wires.length) return;
 for(const s of combatants){

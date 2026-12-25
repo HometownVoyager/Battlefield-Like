@@ -101,7 +101,7 @@ assert('15e: 螺旋桨凸盒逐面反向', has(ne,'V.push(c[f[0]],c[f[2]],c[f[1]
 const eng=SRC('js/06-engineering.js');
 assert('06: deployMortar 有落点门 (occBlocked)', has(eng,"if(occBlocked(x,z)){ if(owner.isPlayer) showScorePop(t2('此处无法架设')); return false; }"));
 assert('06: 回收不再把炮弹记到 slots[0]', !has(eng,'pl.slots.find(s=>s&&s.def.mortar)||pl.slots[0]'));
-assert('06: isWire 跳过 !alive', has(eng,'if(!w.alive) continue;if(Math.hypot(w.x-x,w.z-z)<w.r)'));
+assert('06: isWire 跳过 !alive', has(eng,'if(!w.alive) continue;const dx=w.x-x,dz=w.z-z;if(dx*dx+dz*dz<w.r*w.r)'));   // 锚已随 2026-12-26 卡顿快修批更新 (hypot→平方距离, 语义不变)
 
 const ter=SRC('js/03-terrain.js');
 assert('03: buildOccupancy 跳过 dead 铁丝网', has(ter,'已被坦克碾平'));

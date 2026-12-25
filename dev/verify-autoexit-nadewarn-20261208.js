@@ -111,9 +111,9 @@ assert('index.html/i18n: 两项设置说明已同步新口径 (落点避开火�
 assert('15-vehicles: 车毁分支仍在 (autoExitWreck 接线未动)',
  s15.includes('else if(AUTO_EXIT_VEH&&player.alive&&typeof autoExitWreck===\'function\'){ autoExitWreck(this,false); }'));
 const idx0=SRC('index.html'), gf=SRC('dev/_game_files.txt');
-assert('版本戳 20261208b: index.html 49 处 + __sfStyleVer + _game_files 45 行 + 旧 20261208a 清零',
- [...idx0.matchAll(/20261208b/g)].length>=49&&idx0.includes("window.__sfStyleVer='20261208b';")
- &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261208b')).length===45
+assert('版本戳 20261226a: index.html 49 处 + __sfStyleVer + _game_files 45 行 + 旧 20261208a 清零',
+ [...idx0.matchAll(/20261226a/g)].length>=49&&idx0.includes("window.__sfStyleVer='20261226a';")
+ &&gf.split(/\r?\n/).filter(l=>l.includes('?v=20261226a')).length===45
  &&!idx0.includes('20261208a')&&!gf.includes('20261208a'));
 }
 

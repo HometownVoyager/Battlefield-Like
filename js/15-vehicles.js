@@ -269,6 +269,8 @@ const TANK_STEP=1.3;
 //    采样点/累计高经模块槽 _tsQ 传递, 回调只在装载期创建一次。复用前提 (逐处已核):
 //    eachBoxNear/eachCylNear 的回调体内不再调 tankSurfH, 调用方串行消费返回值, 不跨调用持有。
 const _tsQ={x:0,z:0,h:0};
+// ★2026-12-26 性能批: 悬挂采样分档相位序号 (各车首帧错开, 避免全部远车同帧采样造成周期性小尖峰)
+let _suspSeq=0;
 function _tsBoxCb(b){
 if(b.dead) return;
 const bh=b.maxY-b.gh;
@@ -1116,9 +1118,25 @@ this.trackTex.offset.y-=this.vel*dt/(this.trackTileLen||1.5);
 for(const wh of this.wheels){ const wr=(wh.geometry&&wh.geometry.parameters&&wh.geometry.parameters.radiusTop)||0.36; wh.rotation.x+=this.vel*dt/wr; }
 // 悬挂: 地形姿态 + 加减速俯仰弹簧 (采样面含可跨越障碍顶面 → 跨越时前后轮先后抬落, 车体俯仰颠簸)
 const sn2=Math.sin(this.yaw), cs2=Math.cos(this.yaw);
-const hF=tankSurfH(this.pos.x+sn2*2.4,this.pos.z+cs2*2.4), hB=tankSurfH(this.pos.x-sn2*2.4,this.pos.z-cs2*2.4);
+// ★2026-12-26 性能批: 悬挂采样按相机距离分档 (悬挂=纯视觉, 不参与物理/命中): 60m 内逐帧; 60~150m 每 4 帧; 更远每 8 帧。
+// 旧版每车每帧 ~15 次 tankSurfH (各含 heightAt+eachBoxNear+eachCylNear), 占全库 heightAt 调用 31%/邻域查询 43%;
+// 远车车轮行程 ±0.17m 在屏上不足 1px。采样间隔内沿用上次采样值 (_shF.._shR / 轮 ud.wgh), 靠近后逐帧值自然接续
+// (无跳变); 俯仰/侧倾/车轮弹簧仍逐帧积分。
+let _sk=1;
+if(typeof camera!=='undefined'&&camera&&camera.position){
+const cdx=this.pos.x-camera.position.x, cdz=this.pos.z-camera.position.z, cdsq=cdx*cdx+cdz*cdz;
+_sk=cdsq<3600?1:(cdsq<22500?4:8);
+}
+if(this._suspF===undefined) this._suspF=_suspSeq++;
+this._suspF++;
+const doS=_sk===1||(this._suspF%_sk)===1||this._shOK!==true;
+if(doS){
+this._shOK=true;
+this._shF=tankSurfH(this.pos.x+sn2*2.4,this.pos.z+cs2*2.4); this._shB=tankSurfH(this.pos.x-sn2*2.4,this.pos.z-cs2*2.4);
 // 左侧采样: (-cs,+sn) 垂直于行进方向
-const hL=tankSurfH(this.pos.x-cs2*1.6,this.pos.z+sn2*1.6), hR=tankSurfH(this.pos.x+cs2*1.6,this.pos.z-sn2*1.6);
+this._shL=tankSurfH(this.pos.x-cs2*1.6,this.pos.z+sn2*1.6); this._shR=tankSurfH(this.pos.x+cs2*1.6,this.pos.z-sn2*1.6);
+}
+const hF=this._shF, hB=this._shB, hL=this._shL, hR=this._shR;
 const accel=(this.vel-this.lastVel)/Math.max(dt,0.001); this.lastVel=this.vel;
 const tgtP=-Math.atan2(hF-hB,4.8)-clamp(accel*0.011,-0.09,0.09);
 const tgtR=Math.atan2(hR-hL,3.2);
@@ -1127,11 +1145,15 @@ this.suspP+=this.suspPV*dt;
 this.suspRV+=((tgtR-this.suspR)*46-this.suspRV*7.5)*dt;
 this.suspR+=this.suspRV*dt;
 // 每个路轮独立行程: 采样各自地面高度, 弹簧上下浮动
-for(const wh of this.wheels){
+for(let wi=0;wi<this.wheels.length;wi++){
+const wh=this.wheels[wi];
 const ud=wh.userData;
+if(doS||ud.wgh===undefined){   // ★2026-12-26 性能批: 采样分档 (见上), 间隔内沿用 ud.wgh
 const wx=this.pos.x+sn2*ud.lz+cs2*ud.sx;
 const wz=this.pos.z+cs2*ud.lz-sn2*ud.sx;
-const wgh=tankSurfH(wx,wz);
+ud.wgh=tankSurfH(wx,wz);
+}
+const wgh=ud.wgh;
 const hullY=this.pos.y-this.suspP*ud.lz+this.suspR*ud.sx;
 const tgtY=ud.baseY+clamp(wgh-hullY,-0.17,0.17);
 ud.vy+=((tgtY-wh.position.y)*70-ud.vy*9)*dt;

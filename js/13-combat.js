@@ -705,41 +705,54 @@ return bounced?'bounced':'none';
 //   门槛 (NADE_WARN_MIN_DMG=2, 与 explodeAt 的 dmg>2 记账门同值); 爆点 = **预演弹道** (nadeStep 单源) 的
 //   最终引爆点, 而非弹体当前位置 —— "会炸到我"才报, 落在别处不报.
 // 自己扔的不报 (旧口径保留: 出手即长鸣是噪声; 玩家知道自己的雷).
-const NADE_PRED_STEP=1/60, NADE_PRED_MAXSTEP=480;
+// ★2026-12-26 性能批: 帧内预演步数预算 —— 旧版单弹至多 480 步 nadeStep 在一帧内跑完 (沙箱实测单帧 6.7ms 尖峰,
+// 迫击炮齐射多弹同帧入圈还会叠加)。updateNades 逐帧扫描期间 (_nadePredInPass) 全库每帧最多推进 NADE_PRED_BUDGET 步
+// (≈0.85ms 上限), 未算完的弹本帧按"暂无威胁"返回, 算完即写 _blastP 缓存 = 之后逐帧零成本, 结果与一次性预演逐位相同。
+// 帧外直调 (探针/单测) 不设预算, 一次调用算到底 (与旧版同步语义一致)。
+const NADE_PRED_STEP=1/60, NADE_PRED_MAXSTEP=480, NADE_PRED_BUDGET=60;
+let _nadePredUsed=0, _nadePredInPass=false;
 const NADE_WARN_MIN_DMG=2;
-const _nwSt={pos:null,vel:null,fuse:0,armOnFuse:false,at:false,bomb:false,mortar:false,team:0,thrower:null,spin:null,lock:null};
 // 弹种单源: 手雷/AT/燃烧弹带 kind, 迫击炮弹/航弹只有 flag (throwNade 之外的建表点)
 function nadeBlastKind(n){ return n.kind||(n.bomb?'bomb':(n.mortar?'mortar':'frag')); }
 // 预演落点 (只算一次, 缓存在弹体上): 与 22-hud 预瞄弧同一支积分器 (nadeStep 纯函数, 无音效/无粒子).
 // 弹体出手后不再受玩家影响 ⇒ 一次预演即终局; 目标中途消失/被载具触发圈提前引爆等动态接触不在预演内 (只影响误差量级).
+// ★2026-12-26 性能批: 待续状态挂在弹体 _predSt (首帧从弹体快照, 与旧版 _nwSt 同一组字段), 帧内按预算分帧推进
+// (见 NADE_PRED_BUDGET); 未算完返回 null。步数耗尽仍无事件 ⇒ 取**当时位置**为爆点 (旧版取出手位置)。
 function nadeBlastPoint(n){
 if(n._blastP) return n._blastP;
-if(!_nwSt.pos){ _nwSt.pos=V3(); _nwSt.vel=V3(); }
-const st=_nwSt;
+let st=n._predSt;
+const left=st?(NADE_PRED_MAXSTEP-st.steps):NADE_PRED_MAXSTEP;
+const k=Math.min(_nadePredInPass?NADE_PRED_BUDGET-_nadePredUsed:NADE_PRED_MAXSTEP,left);
+if(k<=0) return null;    // 本帧预算已耗尽: 连待续状态都不建 (零分配)
+if(!st){
+st={pos:V3(),vel:V3(),fuse:n.fuse,armOnFuse:!!n.armOnFuse,at:!!n.at,bomb:!!n.bomb,mortar:!!n.mortar,team:n.team,thrower:n.thrower,spin:null,lock:n.lock||null,steps:0};
 st.pos.copy(n.pos); st.vel.copy(n.vel);
-st.fuse=n.fuse; st.armOnFuse=!!n.armOnFuse;
-st.at=!!n.at; st.bomb=!!n.bomb; st.mortar=!!n.mortar;
-st.team=n.team; st.thrower=n.thrower; st.spin=null; st.lock=n.lock||null;
-let bp={x:n.pos.x,y:n.pos.y,z:n.pos.z,fizzle:false};
-for(let i=0;i<NADE_PRED_MAXSTEP;i++){
-const ev=nadeStep(st,NADE_PRED_STEP);
-if(ev==='blow'||ev==='fizzle'){ bp={x:st.pos.x,y:st.pos.y,z:st.pos.z,fizzle:ev==='fizzle'}; break; }
+n._predSt=st;
 }
-n._blastP=bp;
-return bp;
+for(let i=0;i<k;i++){
+_nadePredUsed++; st.steps++;
+const ev=nadeStep(st,NADE_PRED_STEP);
+if(ev==='blow'||ev==='fizzle'){ n._blastP={x:st.pos.x,y:st.pos.y,z:st.pos.z,fizzle:ev==='fizzle'}; break; }
+}
+if(!n._blastP&&st.steps>=NADE_PRED_MAXSTEP) n._blastP={x:st.pos.x,y:st.pos.y,z:st.pos.z,fizzle:false};
+if(n._blastP) n._predSt=null;
+return n._blastP||null;
 }
 // 返回 1 = 有威胁 (预警), 0 = 无; 威胁时把**落点到玩家的距离**记在 n.threatD 上 (HUD 报"落点 Xm",
 // 不再报弹体当前位置 —— 弹可在 20m 高空而落点就在脚下, 报"20m"等于没说).
 function nadeThreatToPlayer(n){
 if(!player||!player.alive||player.spectator||!n) return 0;
 if(n.smokeN) return 0;                                   // 烟雾弹零伤害
-const bp=nadeBlastPoint(n);
-if(bp.fizzle) return 0;                                  // 入水哑火 = 不炸
 if(n.thrower===player) return 0;                         // 自己扔的
 const kind=nadeBlastKind(n);
 if(exploFriendlyImmune(player,n.thrower,n.team,kind==='frag')) return 0;   // 归属免伤单源 (与 explodeAt/splashDamage 同判)
 const B=NADE_BLAST[kind];
 if(!B) return 0;
+// ★2026-12-26 性能批: 以上四道便宜门**前置** —— 旧版先做 480 步预演再判归属, 自己/友军(免伤档)的弹全部白预演
+// (Bot 扔的雷多数是友军雷); 判定结果与旧版逐位相同 (四门皆为无副作用的纯谓词)。
+const bp=nadeBlastPoint(n);
+if(!bp) return 0;                                        // 分帧预演未算完: 本帧暂按无威胁 (算完即缓存)
+if(bp.fizzle) return 0;                                  // 入水哑火 = 不炸
 n.threatD=0;
 // 步兵圈: 在座时整圈免伤 (seatShielded), 不在座才判
 if(!seatShielded(player)){
@@ -780,6 +793,7 @@ function updateNades(dt,rdt){
 // 物理全在 nadeStep (单源, 与预演共用); 本函数只做**副作用**: 引爆/水花/音效/网格同步/威胁提示。
 const ND=(typeof specTimeShotDt==='function')?specTimeShotDt:null;
 let nearNadeMin=Infinity;
+_nadePredInPass=true; _nadePredUsed=0;   // ★2026-12-26 性能批: 爆点预演帧内步数预算 (见 nadeBlastPoint)
 for(let i=nades.length-1;i>=0;i--){
 const n=nades[i];
 const ndt=ND?ND(n.thrower,rdt,dt):dt;
@@ -802,6 +816,7 @@ n.m.rotation.x+=n.spin.x*ndt; n.m.rotation.y+=n.spin.y*ndt; n.m.rotation.z+=n.sp
 // 远距预筛: 60m 外的弹连预演都不做 (手雷/迫击炮弹射程内足够, 航弹下坠进圈后照常接上).
 if(player.alive&&n.pos.distanceTo(player.pos)<60&&nadeThreatToPlayer(n)&&n.threatD<nearNadeMin) nearNadeMin=n.threatD;
 }
+_nadePredInPass=false;
 if(nearNadeMin<Infinity){
 nadeWarnT=0.2;
 nadeMinDist=nearNadeMin;

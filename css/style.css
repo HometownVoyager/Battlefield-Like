@@ -378,9 +378,9 @@ mask:conic-gradient(from -22.5deg, transparent 0deg, #000 8deg, #000 37deg, tran
 filter:drop-shadow(0 0 4px rgba(255,50,25,.65)); opacity:.9; pointer-events:none; transition:opacity .45s;
 animation:dirHitPulse .3s ease-out; }
 @keyframes dirHitPulse { 0% { opacity:1; filter:drop-shadow(0 0 9px rgba(255,64,30,.95)); } }
-#dmgOv { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 40%, rgba(160,0,0,.55) 100%); opacity:0; }
-#lowOv { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 30%, rgba(120,0,0,.7) 100%); opacity:0; transition:opacity .5s; }
-#supOv { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 45%, rgba(60,60,60,.6) 100%); opacity:0; }
+#dmgOv { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 40%, rgba(160,0,0,.55) 100%); opacity:0; will-change:opacity; }
+#lowOv { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 30%, rgba(120,0,0,.7) 100%); opacity:0; transition:opacity .5s; will-change:opacity; }
+#supOv { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 45%, rgba(60,60,60,.6) 100%); opacity:0; will-change:opacity; }
 #vig { position:absolute; inset:0; background:radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.38) 100%); }
 /* 严寒受冻特效 (2026-11-18 寒冷批②): 四角结霜 + 冷色晕影 —— 严寒地图露天积寒渐起, 失温掉血期定值呼吸。
    透明度由 20-player coldFxDrive 单源缓动驱动 (变了才写), .freezing 挂档走亮度脉冲; 菜单/部署期随 #ui 整层隐藏 */
